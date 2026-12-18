@@ -135,7 +135,16 @@
       -webkit-overflow-scrolling: touch;
       display: flex;
       flex-direction: column;
-      padding-bottom: 0;
+      padding: 0.65rem 0.75rem 0 0.75rem;
+    }
+    #modalGrading .grading-meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.35rem 0.75rem;
+      margin-bottom: 0.5rem;
+      flex: 0 0 auto;
     }
     #modalGrading #gradeSubmissionContent {
       flex: 1 1 auto;
@@ -150,16 +159,39 @@
       flex-direction: column;
     }
     #modalGrading .clean-work-frame-wrap {
+      position: relative;
       width: 100%;
       flex: 1 1 auto;
       height: auto;
-      min-height: clamp(280px, 58dvh, 920px);
+      min-height: clamp(320px, 64dvh, 960px);
       border-radius: 10px;
       overflow: hidden;
       border: 1px solid #dee2e6;
+      background: #111827;
+    }
+    #modalGrading .clean-work-frame-wrap.is-zoomed-drive .clean-work-frame {
+      width: 145%;
+      height: 145%;
+      transform: translate(-15.5%, 0) scale(1);
+      transform-origin: top center;
+    }
+    .clean-work-toolbar {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 6;
+      display: flex;
+      gap: 6px;
+    }
+    .clean-work-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
       background: #000;
     }
     .clean-work-frame-wrap {
+      position: relative;
       width: 100%;
       height: 76dvh;
       min-height: 360px;
@@ -673,7 +705,6 @@
       </div>
     </div>
   </div>
-
   <!-- MODALS -->
   <div class="modal fade" id="mdlSubject" tabindex="-1"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content">
     <div class="modal-header modal-header-custom"><h5 class="modal-title fw-bold"><i class="bi bi-book-half me-2"></i>จัดการรายวิชา</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
@@ -792,10 +823,14 @@
   <div class="modal fade" id="modalGrading" tabindex="-1"><div class="modal-dialog modal-fullscreen"><div class="modal-content">
     <div class="modal-header modal-header-custom"><h5 class="modal-title fw-bold"><i class="bi bi-check2-square me-2"></i>ตรวจงานและให้คะแนน</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
     <div class="modal-body pb-0">
-      <div class="fw-bold text-primary mb-1" id="gradeStudentName">-</div>
-      <div class="small text-muted mb-1" id="gradeSubjectTask">-</div>
-      <div class="small fw-bold text-success mb-3" id="gradeMaxScore">-</div>
-      <div class="mb-3" id="gradeSubmissionContent">-</div>
+      <div class="grading-meta-bar">
+        <div>
+          <span class="fw-bold text-primary me-2" id="gradeStudentName">-</span>
+          <span class="small text-muted" id="gradeSubjectTask">-</span>
+        </div>
+        <span class="badge bg-success-subtle text-success border border-success-subtle fs-6" id="gradeMaxScore">-</span>
+      </div>
+      <div class="mb-2" id="gradeSubmissionContent">-</div>
       <div class="grading-score-dock p-3 rounded-top">
         <div class="row g-2">
           <div class="col-md-4"><label class="form-label fw-bold mb-1">คะแนนที่ได้</label><input type="number" step="0.5" id="inputGradeScore" class="form-control"></div>
@@ -826,7 +861,6 @@
     </div>
     <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ปิด</button></div>
   </div></div></div>
-
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
   <script>
     const SUPABASE_URL = 'https://ykeycgoeqhpyisisnfna.supabase.co';
@@ -1099,18 +1133,39 @@
       return { embedUrl: u, kind: 'link', originalUrl: u, canEmbed: true, driveId: '' };
     }
 
+    function toggleDriveFrameZoom_(wrapId, btnEl) {
+      const wrap = document.getElementById(wrapId);
+      if (!wrap) return;
+      const active = wrap.classList.toggle('is-zoomed-drive');
+      if (btnEl) btnEl.classList.toggle('active', active);
+    }
+
     function buildSingleEmbedCardHtml(rawUrl, frameId, heightPx, idx = 0, total = 1) {
       const info = resolveEmbedUrl(rawUrl);
       if (!info.originalUrl) return '';
       const safeId = String(frameId).replace(/[^a-zA-Z0-9_-]/g, '_');
+      const wrapId = `${safeId}_wrap`;
       const spacingClass = idx < total - 1 ? 'mb-3' : '';
+
       if (!info.canEmbed) {
         return `<div class="border rounded bg-light p-3 text-center ${spacingClass}"><a href="${escapeHtml(info.originalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary fw-bold"><i class="bi bi-box-arrow-up-right me-1"></i> เปิดดูผลงาน</a></div>`;
       }
+
+      const isDirectImg = /\.(png|jpe?g|webp|gif)(\?|$)/i.test(info.originalUrl) || /googleusercontent\.com/i.test(info.originalUrl);
       const customHeight = Number(heightPx) > 0
-        ? `style="height: ${Number(heightPx)}px; min-height: ${Math.min(Number(heightPx), 320)}px;"`
+        ? `style="height: ${Number(heightPx)}px; min-height: ${Math.min(Number(heightPx), 360)}px;"`
         : '';
-      return `<div class="${spacingClass} flex-grow-1 d-flex flex-column"><div id="${safeId}_wrap" class="clean-work-frame-wrap" ${customHeight}><iframe id="${safeId}" src="${escapeHtml(info.embedUrl)}" class="clean-work-frame" allow="fullscreen" allowfullscreen loading="lazy"></iframe></div></div>`;
+
+      const zoomBtn = info.kind === 'drive-file'
+        ? `<button type="button" class="btn btn-sm btn-dark bg-opacity-75 text-white border-light" onclick="toggleDriveFrameZoom_('${wrapId}', this)" title="ขยายเต็มความกว้าง"><i class="bi bi-arrows-angle-expand"></i></button>`
+        : '';
+      const openBtn = `<a href="${escapeHtml(info.originalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-dark bg-opacity-75 text-white border-light" title="เปิดในแท็บใหม่"><i class="bi bi-box-arrow-up-right"></i></a>`;
+
+      const mediaHtml = isDirectImg
+        ? `<img id="${safeId}" src="${escapeHtml(info.originalUrl)}" class="clean-work-img" alt="ผลงานนักเรียน" loading="lazy">`
+        : `<iframe id="${safeId}" src="${escapeHtml(info.embedUrl)}" class="clean-work-frame" allow="fullscreen" allowfullscreen loading="lazy"></iframe>`;
+
+      return `<div class="${spacingClass} flex-grow-1 d-flex flex-column"><div id="${wrapId}" class="clean-work-frame-wrap" ${customHeight}><div class="clean-work-toolbar">${zoomBtn}${openBtn}</div>${mediaHtml}</div></div>`;
     }
 
     function buildInlineSubmissionViewerHtml(rawUrl, prefix = 'sub_frame', h = 0) { const urls = splitSubmissionUrls(rawUrl); return urls.length ? urls.map((u, i) => `<div class="w-100">${buildSingleEmbedCardHtml(u, `${prefix}_${i}`, h, i, urls.length)}</div>`).join('') : '<span class="text-muted">ยังไม่มีลิงก์ผลงานที่ส่ง</span>'; }
