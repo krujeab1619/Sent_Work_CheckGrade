@@ -107,18 +107,62 @@
       border-top: 2px solid #dee2e6;
       z-index: 5;
     }
+
+    /* Full-screen grading modal across OSes & orientations */
     #modalGrading .modal-dialog {
-      max-width: 96vw;
-      width: 96vw;
-      margin: 1rem auto;
+      max-width: 100vw;
+      max-width: 100dvw;
+      width: 100vw;
+      width: 100dvw;
+      height: 100vh;
+      height: 100svh;
+      height: 100dvh;
+      margin: 0;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
     }
     #modalGrading .modal-content {
-      height: calc(100dvh - 2rem);
+      height: 100%;
+      width: 100%;
+      border-radius: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    #modalGrading .modal-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 0;
+    }
+    #modalGrading #gradeSubmissionContent {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    #modalGrading #gradeSubmissionContent > .w-100 {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    #modalGrading .clean-work-frame-wrap {
+      width: 100%;
+      flex: 1 1 auto;
+      height: auto;
+      min-height: clamp(280px, 58dvh, 920px);
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #dee2e6;
+      background: #000;
     }
     .clean-work-frame-wrap {
       width: 100%;
       height: 76dvh;
-      min-height: 680px;
+      min-height: 360px;
       border-radius: 10px;
       overflow: hidden;
       border: 1px solid #dee2e6;
@@ -130,6 +174,20 @@
       border: 0;
       display: block;
     }
+    @media (orientation: landscape) and (max-height: 540px) {
+      #modalGrading .modal-header,
+      #modalGrading .modal-footer {
+        padding-top: 0.45rem;
+        padding-bottom: 0.45rem;
+      }
+      #modalGrading .grading-score-dock {
+        padding: 0.5rem 0.75rem !important;
+      }
+      #modalGrading .clean-work-frame-wrap {
+        min-height: clamp(200px, 52dvh, 420px);
+      }
+    }
+
     #global-loading-overlay {
       position: fixed;
       inset: 0;
@@ -731,7 +789,7 @@
     <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button><button type="button" class="btn btn-primary fw-bold" onclick="submitAssignment()">บันทึกภาระงาน</button></div>
   </div></div></div>
 
-  <div class="modal fade" id="modalGrading" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal fade" id="modalGrading" tabindex="-1"><div class="modal-dialog modal-fullscreen"><div class="modal-content">
     <div class="modal-header modal-header-custom"><h5 class="modal-title fw-bold"><i class="bi bi-check2-square me-2"></i>ตรวจงานและให้คะแนน</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
     <div class="modal-body pb-0">
       <div class="fw-bold text-primary mb-1" id="gradeStudentName">-</div>
@@ -1046,9 +1104,13 @@
       if (!info.originalUrl) return '';
       const safeId = String(frameId).replace(/[^a-zA-Z0-9_-]/g, '_');
       const spacingClass = idx < total - 1 ? 'mb-3' : '';
-      if (!info.canEmbed) return `<div class="border rounded bg-light p-3 text-center ${spacingClass}"><a href="${escapeHtml(info.originalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary fw-bold"><i class="bi bi-box-arrow-up-right me-1"></i> เปิดดูผลงาน</a></div>`;
-      const customHeight = Number(heightPx) > 0 ? `style="height: ${Number(heightPx)}px; min-height: 680px;"` : '';
-      return `<div class="${spacingClass}"><div id="${safeId}_wrap" class="clean-work-frame-wrap" ${customHeight}><iframe id="${safeId}" src="${escapeHtml(info.embedUrl)}" class="clean-work-frame" allow="fullscreen" allowfullscreen loading="lazy"></iframe></div></div>`;
+      if (!info.canEmbed) {
+        return `<div class="border rounded bg-light p-3 text-center ${spacingClass}"><a href="${escapeHtml(info.originalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary fw-bold"><i class="bi bi-box-arrow-up-right me-1"></i> เปิดดูผลงาน</a></div>`;
+      }
+      const customHeight = Number(heightPx) > 0
+        ? `style="height: ${Number(heightPx)}px; min-height: ${Math.min(Number(heightPx), 320)}px;"`
+        : '';
+      return `<div class="${spacingClass} flex-grow-1 d-flex flex-column"><div id="${safeId}_wrap" class="clean-work-frame-wrap" ${customHeight}><iframe id="${safeId}" src="${escapeHtml(info.embedUrl)}" class="clean-work-frame" allow="fullscreen" allowfullscreen loading="lazy"></iframe></div></div>`;
     }
 
     function buildInlineSubmissionViewerHtml(rawUrl, prefix = 'sub_frame', h = 0) { const urls = splitSubmissionUrls(rawUrl); return urls.length ? urls.map((u, i) => `<div class="w-100">${buildSingleEmbedCardHtml(u, `${prefix}_${i}`, h, i, urls.length)}</div>`).join('') : '<span class="text-muted">ยังไม่มีลิงก์ผลงานที่ส่ง</span>'; }
