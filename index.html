@@ -100,6 +100,13 @@
     .grade-btn-cell { min-width: 110px; }
     .modal-header-custom { background-color: #0d6efd; color: white; }
     .btn-close-white { filter: invert(1) grayscale(100%) brightness(200%); }
+    .grading-score-dock {
+      position: sticky;
+      bottom: 0;
+      background: #f8f9fa;
+      border-top: 2px solid #dee2e6;
+      z-index: 5;
+    }
   </style>
 </head>
 <body>
@@ -663,13 +670,17 @@
 
   <div class="modal fade" id="modalGrading" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">
     <div class="modal-header modal-header-custom"><h5 class="modal-title fw-bold"><i class="bi bi-check2-square me-2"></i>ตรวจงานและให้คะแนน</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
-    <div class="modal-body">
+    <div class="modal-body pb-0">
       <div class="fw-bold text-primary mb-1" id="gradeStudentName">-</div>
       <div class="small text-muted mb-1" id="gradeSubjectTask">-</div>
       <div class="small fw-bold text-success mb-3" id="gradeMaxScore">-</div>
       <div class="p-3 bg-light rounded border mb-3"><div class="small text-muted mb-2">ผลงานที่นักเรียนส่ง:</div><div id="gradeSubmissionContent">-</div></div>
-      <div class="mb-3"><label class="form-label fw-bold">คะแนนที่ได้</label><input type="number" step="0.5" id="inputGradeScore" class="form-control"></div>
-      <div class="mb-2"><label class="form-label fw-bold">ข้อเสนอแนะจากครู</label><textarea id="inputGradeComment" class="form-control" rows="2"></textarea></div>
+      <div class="grading-score-dock p-3 rounded-top">
+        <div class="row g-2">
+          <div class="col-md-4"><label class="form-label fw-bold mb-1">คะแนนที่ได้</label><input type="number" step="0.5" id="inputGradeScore" class="form-control"></div>
+          <div class="col-md-8"><label class="form-label fw-bold mb-1">ข้อเสนอแนะจากครู</label><textarea id="inputGradeComment" class="form-control" rows="1"></textarea></div>
+        </div>
+      </div>
     </div>
     <div class="modal-footer justify-content-between">
       <button type="button" class="btn btn-danger fw-bold" onclick="rejectStudentGrade()"><i class="bi bi-x-circle me-1"></i> ส่งงานผิด</button>
@@ -886,25 +897,69 @@
     function splitSubmissionUrls(raw) { const s = String(raw || '').trim(); if (!s) return []; const p = s.split(/[\r\n]+|,\s*(?=https?:\/\/)/i).map(x => x.trim()).filter(Boolean); return p.length ? p : [s]; }
     function formatCanvaEmbedUrl(u) { const m = String(u || '').match(/canva\.com\/design\/([a-zA-Z0-9_-]+)/i); return m ? `https://www.canva.com/design/${m[1]}/view?embed` : ''; }
     function formatCanvaCleanViewUrl(u) { const m = String(u || '').match(/canva\.com\/design\/([a-zA-Z0-9_-]+)/i); return m ? `https://www.canva.com/design/${m[1]}/view` : String(u || '').trim(); }
+
     function resolveEmbedUrl(rawUrl) {
-      const u = String(rawUrl || '').trim(); if (!u) return { embedUrl: '', kind: 'none', originalUrl: '' };
-      const df = u.match(/drive\.google\.com\/(?:drive\/(?:u\/\d+\/)?)?folders\/([a-zA-Z0-9_-]+)/); if (df) return { embedUrl: `https://drive.google.com/embeddedfolderview?id=${df[1]}#list`, kind: 'drive-folder', originalUrl: u };
-      const fi = u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/); if (fi) return { embedUrl: `https://drive.google.com/file/d/${fi[1]}/preview`, kind: 'drive', originalUrl: u };
-      const dp = u.match(/[?&]id=([a-zA-Z0-9_-]+)/); if (/drive\.google\.com/i.test(u) && dp) return { embedUrl: `https://drive.google.com/file/d/${dp[1]}/preview`, kind: 'drive', originalUrl: u };
-      const gd = u.match(/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([a-zA-Z0-9_-]+)/); if (gd) return { embedUrl: `https://docs.google.com/${gd[1]}/d/${gd[2]}/preview`, kind: 'drive', originalUrl: u };
-      const ce = formatCanvaEmbedUrl(u); if (ce) return { embedUrl: ce, kind: 'canva', originalUrl: u };
-      if (/^https?:\/\/(?:www\.)?canva\.link\//i.test(u)) return { embedUrl: u, kind: 'canva', originalUrl: u };
-      return { embedUrl: u, kind: 'link', originalUrl: u };
+      const u = String(rawUrl || '').trim();
+      if (!u) return { embedUrl: '', kind: 'none', originalUrl: '', canEmbed: false, driveId: '' };
+
+      const df = u.match(/drive\.google\.com\/(?:drive\/(?:u\/\d+\/)?)?folders\/([a-zA-Z0-9_-]+)/);
+      if (df) return { embedUrl: `https://drive.google.com/embeddedfolderview?id=${df[1]}#list`, kind: 'drive-folder', originalUrl: u, canEmbed: true, driveId: df[1] };
+
+      const fi = u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (fi) return { embedUrl: `https://drive.google.com/file/d/${fi[1]}/preview`, kind: 'drive-file', originalUrl: u, canEmbed: true, driveId: fi[1] };
+
+      const dp = u.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (/drive\.google\.com/i.test(u) && dp) return { embedUrl: `https://drive.google.com/file/d/${dp[1]}/preview`, kind: 'drive-file', originalUrl: u, canEmbed: true, driveId: dp[1] };
+
+      const gd = u.match(/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([a-zA-Z0-9_-]+)/);
+      if (gd) return { embedUrl: `https://docs.google.com/${gd[1]}/d/${gd[2]}/preview`, kind: 'drive-file', originalUrl: u, canEmbed: true, driveId: gd[2] };
+
+      if (/^https?:\/\/(?:www\.)?canva\.link\//i.test(u)) return { embedUrl: '', kind: 'canva-short', originalUrl: u, canEmbed: false, driveId: '' };
+
+      const ce = formatCanvaEmbedUrl(u);
+      if (ce) return { embedUrl: ce, kind: 'canva', originalUrl: u, canEmbed: true, driveId: '' };
+
+      return { embedUrl: u, kind: 'link', originalUrl: u, canEmbed: true, driveId: '' };
     }
-    function buildSingleEmbedCardHtml(rawUrl, frameId, heightPx, idx = 0, total = 1) {
-      const info = resolveEmbedUrl(rawUrl); if (!info.originalUrl) return '';
-      const labels = { 'drive-folder': 'Google Drive Folder', 'drive': 'Google Drive Preview', 'canva': 'Canva Embed', 'link': 'เว็บฝังในหน้า' };
+
+    function requestFrameFullscreen(frameId) {
       const safeId = String(frameId).replace(/[^a-zA-Z0-9_-]/g, '_');
-      const openHref = info.kind === 'canva' ? formatCanvaCleanViewUrl(info.originalUrl) : info.originalUrl;
-      const h = info.kind === 'drive-folder' ? Math.max(Number(heightPx) || 760, 760) : Math.max(Number(heightPx) || 680, 680);
-      return `<div class="border rounded bg-white p-2 p-md-3 ${idx < total - 1 ? 'mb-4' : ''}"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><div>${total > 1 ? `<span class="badge bg-dark me-1">ลิงก์ที่ ${idx + 1}/${total}</span>` : ''}<span class="badge bg-primary-subtle text-primary border">${escapeHtml(labels[info.kind] || 'เว็บฝังในหน้า')}</span></div><div class="d-flex gap-1"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="toggleInlineFrameCollapse('${safeId}', this)">ซ่อน/แสดงกรอบ</button><a href="${escapeHtml(openHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary"><i class="bi bi-box-arrow-up-right me-1"></i> เปิดลิงก์ต้นทาง</a></div></div><div class="small text-break text-muted bg-light rounded px-2 py-1 mb-2 border">${escapeHtml(info.originalUrl)}</div><div id="${safeId}_wrap" style="width:100%;min-height:${h}px;border-radius:8px;overflow:hidden;border:1px solid #dee2e6;"><iframe id="${safeId}" src="${escapeHtml(info.embedUrl)}" style="width:100%;height:${h}px;border:0;" allow="fullscreen" allowfullscreen loading="lazy"></iframe></div></div>`;
+      const target = document.getElementById(`${safeId}_wrap`) || document.getElementById(safeId);
+      if (!target) return;
+      const req = target.requestFullscreen || target.webkitRequestFullscreen || target.msRequestFullscreen;
+      if (req) req.call(target).catch(() => {});
     }
-    function buildInlineSubmissionViewerHtml(rawUrl, prefix = 'sub_frame', h = 760) { const urls = splitSubmissionUrls(rawUrl); return urls.length ? urls.map((u, i) => `<div class="w-100">${buildSingleEmbedCardHtml(u, `${prefix}_${i}`, h, i, urls.length)}</div>`).join('') : '<span class="text-muted">ยังไม่มีลิงก์ผลงานที่ส่ง</span>'; }
+
+    function buildSingleEmbedCardHtml(rawUrl, frameId, heightPx, idx = 0, total = 1) {
+      const info = resolveEmbedUrl(rawUrl);
+      if (!info.originalUrl) return '';
+      const safeId = String(frameId).replace(/[^a-zA-Z0-9_-]/g, '_');
+      const isDriveFile = info.kind === 'drive-file';
+      const isDriveFolder = info.kind === 'drive-folder';
+      const labels = {
+        'drive-folder': 'Google Drive Folder',
+        'drive-file': 'Google Drive (เต็มหน้า)',
+        'canva': 'Canva Embed',
+        'canva-short': 'ลิงก์ย่อ Canva (เปิดแท็บใหม่)',
+        'link': 'เว็บฝังในหน้า'
+      };
+
+      if (!info.canEmbed) {
+        return `<div class="border border-warning rounded bg-warning-subtle p-3 ${idx < total - 1 ? 'mb-4' : ''}"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><span class="badge bg-warning text-dark">${escapeHtml(labels[info.kind])}</span><a href="${escapeHtml(info.originalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary fw-bold"><i class="bi bi-box-arrow-up-right me-1"></i> เปิดดูในหน้าต่างใหม่</a></div><div class="small text-break bg-white rounded px-2 py-1 border">${escapeHtml(info.originalUrl)}</div></div>`;
+      }
+
+      const openHref = info.kind === 'canva' ? formatCanvaCleanViewUrl(info.originalUrl) : info.originalUrl;
+      const frameStyle = isDriveFile
+        ? 'width:100%;height:82dvh;min-height:760px;border:0;display:block;'
+        : `width:100%;height:${Math.max(Number(heightPx) || 560, 520)}px;border:0;display:block;`;
+
+      const canvaHintBanner = info.kind === 'canva' ? `<div class="alert alert-light border py-2 px-3 small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><div><i class="bi bi-info-circle text-primary me-1"></i> หากกรอบด้านล่างขึ้นปฏิเสธการเชื่อมต่อ แสดงว่าเจ้าของงานยังไม่ได้เปิดสิทธิ์สาธารณะ</div><a href="${escapeHtml(openHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary fw-bold">เปิดใน Canva โดยตรง</a></div>` : '';
+      const folderNote = isDriveFolder ? `<div class="alert alert-info py-2 px-3 small mb-2"><strong>โหมดโฟลเดอร์:</strong> แสดงรายชื่อไฟล์ด้านล่าง หากต้องการดูรูปเต็มหน้า ให้กด <strong>เปิดลิงก์ต้นทาง</strong> แล้วเลือกไฟล์ด้านใน</div>` : '';
+
+      return `<div class="border rounded bg-white p-2 p-md-3 ${idx < total - 1 ? 'mb-4' : ''}"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><div>${total > 1 ? `<span class="badge bg-dark me-1">ลิงก์ที่ ${idx + 1}/${total}</span>` : ''}<span class="badge ${isDriveFile ? 'bg-success' : 'bg-primary-subtle text-primary border'}">${escapeHtml(labels[info.kind] || 'เว็บฝังในหน้า')}</span></div><div class="d-flex flex-wrap gap-1"><button type="button" class="btn btn-sm btn-outline-dark" onclick="requestFrameFullscreen('${safeId}')"><i class="bi bi-arrows-fullscreen me-1"></i> เต็มหน้าจอ</button><button type="button" class="btn btn-sm btn-outline-secondary" onclick="toggleInlineFrameCollapse('${safeId}', this)">ซ่อน/แสดงกรอบ</button><a href="${escapeHtml(openHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary"><i class="bi bi-box-arrow-up-right me-1"></i> เปิดลิงก์ต้นทาง</a></div></div>${canvaHintBanner}${folderNote}<div class="small text-break text-muted bg-light rounded px-2 py-1 mb-2 border">${escapeHtml(info.originalUrl)}</div><div id="${safeId}_wrap" style="width:100%;${isDriveFile ? 'height:82dvh;min-height:760px;' : ''}border-radius:8px;overflow:hidden;border:1px solid #dee2e6;background:#111;"><iframe id="${safeId}" src="${escapeHtml(info.embedUrl)}" style="${frameStyle}" allow="fullscreen" allowfullscreen loading="lazy"></iframe></div></div>`;
+    }
+
+    function buildInlineSubmissionViewerHtml(rawUrl, prefix = 'sub_frame', h = 680) { const urls = splitSubmissionUrls(rawUrl); return urls.length ? urls.map((u, i) => `<div class="w-100">${buildSingleEmbedCardHtml(u, `${prefix}_${i}`, h, i, urls.length)}</div>`).join('') : '<span class="text-muted">ยังไม่มีลิงก์ผลงานที่ส่ง</span>'; }
     function toggleInlineFrameCollapse(id, btn) { const w = document.getElementById(`${id}_wrap`); if (!w) return; const hide = w.style.display !== 'none'; w.style.display = hide ? 'none' : 'block'; if (btn) btn.textContent = hide ? 'แสดงกรอบ' : 'ซ่อน/แสดงกรอบ'; }
 
     window.addEventListener('DOMContentLoaded', async () => {
@@ -1074,7 +1129,7 @@
       document.getElementById('gradeStudentName').textContent = `ผู้เรียน: ${std.name} (${sCode}) ${std.classGroup ? '[' + std.classGroup + ']' : ''}`;
       document.getElementById('gradeSubjectTask').textContent = `วิชา: ${asn.subject} | ภาระงาน: ${asn.title}`;
       document.getElementById('gradeMaxScore').textContent = `คะแนนเต็ม: ${Number(asn.score || 0)} คะแนน`;
-      document.getElementById('gradeSubmissionContent').innerHTML = sub?.link ? buildInlineSubmissionViewerHtml(sub.link, `mg_${sCode}_${id}`, 720) : '<span class="text-danger fw-bold">ยังไม่มีการส่งลิงก์ผลงาน</span>';
+      document.getElementById('gradeSubmissionContent').innerHTML = sub?.link ? buildInlineSubmissionViewerHtml(sub.link, `mg_${sCode}_${id}`, 620) : '<span class="text-danger fw-bold">ยังไม่มีการส่งลิงก์ผลงาน</span>';
       document.getElementById('inputGradeScore').value = (sub && sub.status !== 'ส่งงานผิด' && sub.score !== '') ? sub.score : '';
       document.getElementById('inputGradeComment').value = sub?.comment || '';
       new bootstrap.Modal(document.getElementById('modalGrading')).show();
