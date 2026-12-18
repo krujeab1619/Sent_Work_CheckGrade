@@ -1,0 +1,43 @@
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const SUPABASE_URL = "https://ykeycgoeqhpyisisnfna.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_384k1xmgYJJNfhN4vSfDfg_LcZceZUD";
+
+  const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY
+  );
+
+  // ล็อกอินครูด้วยอีเมลที่สร้างใน Authentication > Users
+  async function signInTeacher(email, password) {
+    const { data, error } = await supabaseClient.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    if (error) throw error;
+    return data.session;
+  }
+
+  // ออกจากระบบครู
+  async function signOutTeacher() {
+    const { error } = await supabaseClient.auth.signOut();
+    if (error) throw error;
+  }
+
+  // ตรวจสถานะการล็อกอินปัจจุบัน
+  async function getTeacherSession() {
+    const { data, error } = await supabaseClient.auth.getSession();
+    if (error) throw error;
+    return data.session;
+  }
+
+  // ตัวอย่างดึงรายวิชาตามเทอม (เช่น '2/2569')
+  async function fetchSubjectsByTerm(term = "2/2569") {
+    const { data, error } = await supabaseClient
+      .from("subjects")
+      .select("*")
+      .eq("term", term);
+    if (error) throw error;
+    return data;
+  }
+</script>
