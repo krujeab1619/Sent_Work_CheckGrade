@@ -1,43 +1,1359 @@
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-  const SUPABASE_URL = "https://ykeycgoeqhpyisisnfna.supabase.co";
-  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_384k1xmgYJJNfhN4vSfDfg_LcZceZUD";
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Work & Check Grade | ระบบส่งงาน ตรวจคะแนน และเช็กชื่อออนไลน์</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: 'Sarabun', sans-serif; background-color: #f8fafc; color: #0f172a; }
+    .tab-btn.active { border-bottom: 3px solid #2563eb; color: #1d4ed8; font-weight: 700; background-color: #eff6ff; }
+    /* ป้องกันการตัดคำกลางประโยคในตาราง */
+    th, td { white-space: nowrap; }
+    .wrap-cell { white-space: normal; min-width: 180px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
 
-  const supabaseClient = window.supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_PUBLISHABLE_KEY
-  );
+  <!-- Navbar -->
+  <header class="bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-800 text-white shadow-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center text-xl font-bold shadow-inner">W</div>
+        <div>
+          <h1 class="text-lg md:text-xl font-bold leading-tight">Work &amp; Check Grade</h1>
+          <p class="text-xs text-blue-100">โรงเรียนมัธยมเทศบาลเมืองวังน้ำเย็น</p>
+        </div>
+      </div>
 
-  // ล็อกอินครูด้วยอีเมลที่สร้างใน Authentication > Users
-  async function signInTeacher(email, password) {
-    const { data, error } = await supabaseClient.auth.signInWithPassword({
-      email: email.trim(),
-      password,
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- เลือกภาคเรียน -->
+        <div class="flex items-center bg-white/15 rounded-lg px-2.5 py-1 text-sm">
+          <span class="text-blue-100 mr-1.5">เทอม:</span>
+          <select id="termSelect" onchange="handleTermChange()" class="bg-transparent text-white font-semibold focus:outline-none cursor-pointer">
+            <option value="2/2569" class="text-slate-900" selected>2/2569</option>
+            <option value="1/2569" class="text-slate-900">1/2569</option>
+            <option value="1/2570" class="text-slate-900">1/2570</option>
+          </select>
+        </div>
+
+        <!-- สถานะผู้ใช้ -->
+        <span id="userBadge" class="hidden sm:inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-white/20">
+          โหมดผู้เยี่ยมชม
+        </span>
+
+        <button id="btnOpenLogin" onclick="openModal('loginModal')" class="bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold px-3.5 py-1.5 rounded-lg text-sm shadow transition">
+          เข้าสู่ระบบ
+        </button>
+        <button id="btnLogout" onclick="logoutAll()" class="hidden bg-rose-500 hover:bg-rose-600 text-white font-semibold px-3.5 py-1.5 rounded-lg text-sm shadow transition">
+          ออกจากระบบ
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-7xl w-full mx-auto px-4 py-5 flex-1">
+
+    <!-- ตัวกรองรายวิชา & ห้องเรียน -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 mb-5">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">รายวิชา</label>
+          <select id="subjectSelect" onchange="handleSubjectChange()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-base focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            <option value="">-- กำลังโหลดรายวิชา... --</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">ห้องเรียน / กลุ่มเรียน</label>
+          <select id="classSelect" onchange="renderCurrentTab()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-base focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            <option value="ALL">ทุกห้องเรียน</option>
+          </select>
+        </div>
+        <div class="flex gap-2 justify-end">
+          <button onclick="reloadAllData()" class="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold text-sm transition">
+            รีเฟรชข้อมูล
+          </button>
+          <button id="btnExportExcel" onclick="exportGradesToExcel()" class="hidden px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition">
+            ส่งออกคะแนน (.xls)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="bg-white rounded-t-2xl border-x border-t border-slate-200 flex overflow-x-auto">
+      <button id="tab-grades" onclick="switchTab('grades')" class="tab-btn active px-5 py-3 text-base transition">
+        ตารางคะแนน &amp; ส่งงาน
+      </button>
+      <button id="tab-assignments" onclick="switchTab('assignments')" class="tab-btn px-5 py-3 text-base text-slate-600 hover:text-blue-700 transition">
+        รายการชิ้นงาน
+      </button>
+      <button id="tab-attendance" onclick="switchTab('attendance')" class="tab-btn px-5 py-3 text-base text-slate-600 hover:text-blue-700 transition">
+        เช็กชื่อเข้าเรียน
+      </button>
+      <button id="tab-materials" onclick="switchTab('materials')" class="tab-btn px-5 py-3 text-base text-slate-600 hover:text-blue-700 transition">
+        สื่อการสอน / ใบความรู้
+      </button>
+      <button id="tab-manage" onclick="switchTab('manage')" class="tab-btn hidden px-5 py-3 text-base text-slate-600 hover:text-blue-700 transition">
+        จัดการรายวิชา &amp; นักเรียน (ครู)
+      </button>
+    </nav>
+
+    <!-- Tab Contents -->
+    <section id="tabContent" class="bg-white rounded-b-2xl shadow-sm border border-slate-200 p-4 md:p-6 min-h-[420px]">
+      <div class="text-center py-12 text-slate-500">กำลังเชื่อมต่อฐานข้อมูล Supabase...</div>
+    </section>
+
+  </main>
+
+  <footer class="text-center text-xs text-slate-400 py-4">
+    Work &amp; Check Grade • Powered by Supabase &amp; GitHub Pages
+  </footer>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. Modal เข้าสู่ระบบ (แยกแท็บ นักเรียน / ครู) -->
+  <div id="loginModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+      <div class="flex border-b border-slate-200">
+        <button id="roleTabStudent" onclick="switchLoginRole('student')" class="flex-1 py-3 font-bold text-blue-700 bg-blue-50 border-b-2 border-blue-600">
+          สำหรับนักเรียน
+        </button>
+        <button id="roleTabTeacher" onclick="switchLoginRole('teacher')" class="flex-1 py-3 font-semibold text-slate-500 hover:bg-slate-50">
+          สำหรับครูผู้สอน
+        </button>
+      </div>
+
+      <!-- ฟอร์มนักเรียน -->
+      <form id="studentLoginForm" onsubmit="handleStudentLogin(event)" class="p-5 space-y-4">
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">รหัสนักเรียน (5 หลัก เช่น 00652)</label>
+          <input type="text" id="stuCodeInput" required placeholder="กรอกรหัสนักเรียน" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">รหัสผ่านนักเรียน (ถ้ามี)</label>
+          <input type="password" id="stuPassInput" placeholder="เว้นว่างได้หากไม่ได้ตั้งรหัส" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('loginModal')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600">ยกเลิก</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold">เข้าสู่ระบบนักเรียน</button>
+        </div>
+      </form>
+
+      <!-- ฟอร์มครู -->
+      <form id="teacherLoginForm" onsubmit="handleTeacherLogin(event)" class="hidden p-5 space-y-4">
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">อีเมลครูผู้สอน</label>
+          <input type="email" id="teacherEmailInput" required placeholder="krujeab1619@gmail.com" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">รหัสผ่าน</label>
+          <input type="password" id="teacherPassInput" required placeholder="••••••••" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('loginModal')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600">ยกเลิก</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold">ล็อกอินครู</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. Modal ส่งงาน (สำหรับนักเรียน) -->
+  <div id="submitWorkModal" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl p-5">
+      <div class="flex justify-between items-center border-b pb-3 mb-4">
+        <h3 class="text-lg font-bold text-slate-800" id="submitModalTitle">ส่งงานออนไลน์</h3>
+        <button onclick="closeModal('submitWorkModal')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+      <form onsubmit="handleSubmitWork(event)" class="space-y-4">
+        <input type="hidden" id="subAssignId" />
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">ลิงก์ผลงาน (Google Drive / Canva / YouTube ฯลฯ)</label>
+          <input type="url" id="subLinkInput" required placeholder="https://drive.google.com/..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+          <p class="text-xs text-slate-500 mt-1">* กรุณาตั้งค่าแชร์ลิงก์เป็น "ทุกคนที่มีลิงก์สามารถดูได้"</p>
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">หมายเหตุถึงครู (ถ้ามี)</label>
+          <textarea id="subCommentInput" rows="2" placeholder="เช่น ส่งงานกลุ่ม 2 หรือรายละเอียดเพิ่มเติม" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-base focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('submitWorkModal')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600">ยกเลิก</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold">ยืนยันการส่งงาน</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. Modal ตรวจให้คะแนน & แสดงภาพผลงานขนาดใหญ่แนวตั้ง (สำหรับครู) -->
+  <div id="gradeModal" class="hidden fixed inset-0 bg-slate-900/75 z-50 flex items-center justify-center p-2 md:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl overflow-hidden my-auto">
+      <div class="flex justify-between items-center bg-slate-800 text-white px-5 py-3">
+        <div>
+          <h3 class="text-lg font-bold" id="gradeModalHeader">ตรวจให้คะแนนผลงาน</h3>
+          <p class="text-xs text-slate-300" id="gradeModalSubHeader"></p>
+        </div>
+        <button onclick="closeModal('gradeModal')" class="text-slate-300 hover:text-white text-2xl font-bold">&times;</button>
+      </div>
+
+      <div class="p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+        <!-- แสดงตัวอย่างผลงานขนาดใหญ่แนวตั้ง -->
+        <div id="workPreviewContainer" class="bg-slate-100 rounded-xl border border-slate-300 p-3 flex flex-col items-center"></div>
+
+        <!-- ฟอร์มกรอกคะแนน -->
+        <form onsubmit="handleSaveGrade(event)" class="bg-blue-50/70 rounded-xl p-4 border border-blue-200 grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+          <input type="hidden" id="gradeSubId" />
+          <input type="hidden" id="gradeStuCode" />
+          <input type="hidden" id="gradeAssignId" />
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">คะแนนที่ได้ (เต็ม <span id="gradeMaxScore">10</span>)</label>
+            <input type="number" step="0.5" min="0" id="gradeScoreInput" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-lg font-bold text-blue-700 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-sm font-bold text-slate-700 mb-1">ข้อเสนอแนะ / หมายเหตุการตรวจ</label>
+            <input type="text" id="gradeCommentInput" placeholder="เช่น ดีมาก / แก้ไขส่วนสรุปผล" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-base focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+          </div>
+          <div class="flex gap-2">
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow">
+              บันทึกคะแนน
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Modal เพิ่ม/แก้ไขชิ้นงาน (สำหรับครู) -->
+  <div id="assignModal" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl p-5">
+      <div class="flex justify-between items-center border-b pb-3 mb-4">
+        <h3 class="text-lg font-bold text-slate-800" id="assignModalTitle">เพิ่มชิ้นงานใหม่</h3>
+        <button onclick="closeModal('assignModal')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+      <form onsubmit="handleSaveAssignment(event)" class="space-y-3">
+        <input type="hidden" id="editAssignId" />
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">ชื่อชิ้นงาน / แบบฝึกหัด</label>
+          <input type="text" id="assignTitleInput" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-base" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">คะแนนเต็ม</label>
+            <input type="number" step="0.5" id="assignScoreInput" value="10" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-base" />
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">กำหนดส่ง</label>
+            <input type="date" id="assignDueInput" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-base" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">ประเภทงาน</label>
+            <select id="assignTypeInput" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-base">
+              <option value="single">งานเดี่ยว (single)</option>
+              <option value="group">งานกลุ่ม (group)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">ห้องเรียน</label>
+            <input type="text" id="assignClassInput" placeholder="เช่น ม.6/1" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-base" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">คำอธิบาย / คำชี้แจง</label>
+          <textarea id="assignDescInput" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-base"></textarea>
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">ลิงก์ใบงานประกอบ (ถ้ามี)</label>
+          <input type="url" id="assignLinkInput" placeholder="https://..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-base" />
+        </div>
+        <label class="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 pt-1">
+          <input type="checkbox" id="assignAllowLateInput" class="w-4 h-4 rounded text-blue-600" />
+          อนุญาตให้นักเรียนส่งงานหลังวันกำหนดส่ง
+        </label>
+        <div class="flex justify-end gap-2 pt-3 border-t">
+          <button type="button" onclick="closeModal('assignModal')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600">ยกเลิก</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold">บันทึกชิ้นงาน</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. Modal เพิ่มสื่อการสอน (สำหรับครู) -->
+  <div id="materialModal" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl p-5">
+      <div class="flex justify-between items-center border-b pb-3 mb-4">
+        <h3 class="text-lg font-bold text-slate-800">เพิ่มสื่อการสอน / ใบความรู้</h3>
+        <button onclick="closeModal('materialModal')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+      <form onsubmit="handleSaveMaterial(event)" class="space-y-3">
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">ชื่อเรื่อง / หน่วยการเรียนรู้</label>
+          <input type="text" id="matTitleInput" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-base" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">ลำดับหน่วย (ตัวเลข)</label>
+            <input type="number" id="matOrderInput" value="1" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-base" />
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">ประเภทสื่อ</label>
+            <select id="matTypeInput" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-base">
+              <option value="pdf">เอกสาร PDF / Drive</option>
+              <option value="image">รูปภาพ / ใบความรู้</option>
+              <option value="video">วิดีโอ YouTube</option>
+              <option value="link">ลิงก์ภายนอก / Canva</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">ลิงก์สื่อ (Google Drive / YouTube / Canva)</label>
+          <input type="url" id="matUrlInput" required placeholder="https://..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-base" />
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">รายละเอียดเพิ่มเติม</label>
+          <textarea id="matDescInput" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-base"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t">
+          <button type="button" onclick="closeModal('materialModal')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600">ยกเลิก</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold">บันทึกสื่อการสอน</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== SUPABASE & APP LOGIC ==================== -->
+  <script>
+    const SUPABASE_URL = "https://ykeycgoeqhpyisisnfna.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_384k1xmgYJJNfhN4vSfDfg_LcZceZUD";
+
+    const supabaseClient = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_PUBLISHABLE_KEY
+    );
+
+    // State หลักของแอป
+    const state = {
+      term: "2/2569",
+      activeTab: "grades",
+      isTeacher: false,
+      teacherEmail: "",
+      studentUser: null, // { student_code, name, class_group, student_group }
+      subjects: [],
+      students: [],
+      enrollments: [],
+      assignments: [],
+      submissions: [],
+      attendance: [],
+      materials: [],
+      selectedSubjectName: "",
+      attendanceDate: new Date().toISOString().slice(0, 10)
+    };
+
+    // เริ่มต้นทำงานเมื่อโหลดหน้าเว็บ
+    document.addEventListener("DOMContentLoaded", async () => {
+      await restoreAuthState();
+      await reloadAllData();
     });
-    if (error) throw error;
-    return data.session;
-  }
 
-  // ออกจากระบบครู
-  async function signOutTeacher() {
-    const { error } = await supabaseClient.auth.signOut();
-    if (error) throw error;
-  }
+    // ตรวจสอบ Session ครูหรือนักเรียนที่ค้างอยู่
+    async function restoreAuthState() {
+      const { data } = await supabaseClient.auth.getSession();
+      if (data?.session?.user) {
+        state.isTeacher = true;
+        state.teacherEmail = data.session.user.email || "ครูผู้สอน";
+        state.studentUser = null;
+      } else {
+        const savedStu = localStorage.getItem("wcg_student");
+        if (savedStu) {
+          try { state.studentUser = JSON.parse(savedStu); } catch (_) {}
+        }
+      }
+      updateAuthUI();
+    }
 
-  // ตรวจสถานะการล็อกอินปัจจุบัน
-  async function getTeacherSession() {
-    const { data, error } = await supabaseClient.auth.getSession();
-    if (error) throw error;
-    return data.session;
-  }
+    function updateAuthUI() {
+      const badge = document.getElementById("userBadge");
+      const btnLogin = document.getElementById("btnOpenLogin");
+      const btnLogout = document.getElementById("btnLogout");
+      const tabManage = document.getElementById("tab-manage");
+      const btnExport = document.getElementById("btnExportExcel");
 
-  // ตัวอย่างดึงรายวิชาตามเทอม (เช่น '2/2569')
-  async function fetchSubjectsByTerm(term = "2/2569") {
-    const { data, error } = await supabaseClient
-      .from("subjects")
-      .select("*")
-      .eq("term", term);
-    if (error) throw error;
-    return data;
-  }
-</script>
+      if (state.isTeacher) {
+        badge.textContent = `ครู: ${state.teacherEmail}`;
+        badge.className = "inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-400 text-slate-900";
+        btnLogin.classList.add("hidden");
+        btnLogout.classList.remove("hidden");
+        tabManage.classList.remove("hidden");
+        btnExport.classList.remove("hidden");
+      } else if (state.studentUser) {
+        badge.textContent = `นักเรียน: ${state.studentUser.student_code} ${state.studentUser.name}`;
+        badge.className = "inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-300 text-slate-900";
+        btnLogin.classList.add("hidden");
+        btnLogout.classList.remove("hidden");
+        tabManage.classList.add("hidden");
+        btnExport.classList.add("hidden");
+      } else {
+        badge.textContent = "โหมดผู้เยี่ยมชม";
+        badge.className = "hidden sm:inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-white/20";
+        btnLogin.classList.remove("hidden");
+        btnLogout.classList.add("hidden");
+        tabManage.classList.add("hidden");
+        btnExport.classList.add("hidden");
+      }
+    }
+
+    // โหลดข้อมูลทั้งหมดของเทอมที่เลือกจาก Supabase
+    async function reloadAllData() {
+      const term = document.getElementById("termSelect").value;
+      state.term = term;
+      document.getElementById("tabContent").innerHTML =
+        `<div class="text-center py-12 text-slate-500">กำลังโหลดข้อมูลภาคเรียน ${term}...</div>`;
+
+      try {
+        const [
+          resSubj,
+          resStu,
+          resEnr,
+          resAssn,
+          resSubm,
+          resAtt,
+          resMat
+        ] = await Promise.all([
+          supabaseClient.from("subjects").select("*").eq("term", term),
+          supabaseClient.from("students").select("*").eq("term", term).order("student_code", { ascending: true }),
+          supabaseClient.from("enrollments").select("*").eq("term", term),
+          supabaseClient.from("assignments").select("*").eq("term", term).order("due_date", { ascending: true }),
+          supabaseClient.from("submissions").select("*"),
+          supabaseClient.from("attendance").select("*").eq("term", term),
+          supabaseClient.from("materials").select("*").eq("term", term)
+        ]);
+
+        if (resSubj.error) throw resSubj.error;
+        if (resStu.error) throw resStu.error;
+        if (resEnr.error) throw resEnr.error;
+        if (resAssn.error) throw resAssn.error;
+        if (resSubm.error) throw resSubm.error;
+        if (resAtt.error) throw resAtt.error;
+        if (resMat.error) throw resMat.error;
+
+        state.subjects = resSubj.data || [];
+        state.students = resStu.data || [];
+        state.enrollments = resEnr.data || [];
+        state.assignments = resAssn.data || [];
+        state.submissions = resSubm.data || [];
+        state.attendance = resAtt.data || [];
+        state.materials = resMat.data || [];
+
+        populateSubjectDropdown();
+        renderCurrentTab();
+      } catch (err) {
+        console.error(err);
+        document.getElementById("tabContent").innerHTML =
+          `<div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700">
+            เกิดข้อผิดพลาดในการโหลดข้อมูล: ${escapeHtml(err.message)}
+          </div>`;
+      }
+    }
+
+    function populateSubjectDropdown() {
+      const sel = document.getElementById("subjectSelect");
+      // รวมรายชื่อวิชาจาก subjects และ enrollments/assignments เผื่อกรณีมีวิชาในเทอมนั้น
+      const nameSet = new Set();
+      state.subjects.forEach(s => {
+        const label = s.code ? `${s.name}(${s.code})` : s.name;
+        if (label) nameSet.add(label);
+      });
+      state.assignments.forEach(a => { if (a.subject) nameSet.add(a.subject); });
+      state.enrollments.forEach(e => { if (e.subject_name && e.subject_name !== "TestCode") nameSet.add(e.subject_name); });
+
+      const list = Array.from(nameSet);
+      if (list.length === 0) {
+        sel.innerHTML = `<option value="">-- ไม่พบรายวิชาในเทอม ${state.term} --</option>`;
+        state.selectedSubjectName = "";
+        populateClassDropdown();
+        return;
+      }
+
+      if (!list.includes(state.selectedSubjectName)) {
+        state.selectedSubjectName = list[0];
+      }
+
+      sel.innerHTML = list.map(name =>
+        `<option value="${escapeHtml(name)}" ${name === state.selectedSubjectName ? "selected" : ""}>${escapeHtml(name)}</option>`
+      ).join("");
+
+      populateClassDropdown();
+    }
+
+    function populateClassDropdown() {
+      const sel = document.getElementById("classSelect");
+      const subj = state.selectedSubjectName;
+      const classes = new Set();
+
+      state.enrollments
+        .filter(e => e.subject_name === subj && e.class_group)
+        .forEach(e => classes.add(e.class_group));
+
+      state.assignments
+        .filter(a => a.subject === subj && a.class_group)
+        .forEach(a => classes.add(a.class_group));
+
+      if (classes.size === 0) {
+        state.students.forEach(st => { if (st.class_group) classes.add(st.class_group); });
+      }
+
+      const arr = Array.from(classes).sort();
+      sel.innerHTML = `<option value="ALL">ทุกห้องเรียน (${arr.length} ห้อง)</option>` +
+        arr.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    }
+
+    function handleTermChange() {
+      state.selectedSubjectName = "";
+      reloadAllData();
+    }
+
+    function handleSubjectChange() {
+      state.selectedSubjectName = document.getElementById("subjectSelect").value;
+      populateClassDropdown();
+      renderCurrentTab();
+    }
+
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.classList.remove("active");
+        btn.classList.add("text-slate-600");
+      });
+      const activeBtn = document.getElementById(`tab-${tabName}`);
+      if (activeBtn) {
+        activeBtn.classList.add("active");
+        activeBtn.classList.remove("text-slate-600");
+      }
+      renderCurrentTab();
+    }
+
+    function renderCurrentTab() {
+      if (!state.selectedSubjectName) {
+        document.getElementById("tabContent").innerHTML =
+          `<div class="text-center py-12 text-slate-500">กรุณาเลือกรายวิชาหรือเปลี่ยนภาคเรียนด้านบน</div>`;
+        return;
+      }
+
+      switch (state.activeTab) {
+        case "grades": renderGradesTab(); break;
+        case "assignments": renderAssignmentsTab(); break;
+        case "attendance": renderAttendanceTab(); break;
+        case "materials": renderMaterialsTab(); break;
+        case "manage": renderManageTab(); break;
+      }
+    }
+
+    // คัดกรองนักเรียนที่ลงทะเบียนในวิชาและห้องที่เลือก
+    function getFilteredStudents() {
+      const subj = state.selectedSubjectName;
+      const cls = document.getElementById("classSelect").value;
+
+      const enrolledList = state.enrollments.filter(e =>
+        e.subject_name === subj && (cls === "ALL" || e.class_group === cls)
+      );
+
+      // จับคู่กับตาราง students เพื่อเอารหัสนักเรียนและชื่อที่ตรงกัน
+      const stuByName = new Map();
+      state.students.forEach(s => {
+        const norm = (s.name || "").replace(/\s+/g, " ").trim();
+        stuByName.set(norm, s);
+      });
+
+      if (enrolledList.length > 0) {
+        return enrolledList.map(enr => {
+          const normName = (enr.student_name || "").replace(/\s+/g, " ").trim();
+          const st = stuByName.get(normName) || {};
+          return {
+            student_code: st.student_code || enr.id,
+            name: normName,
+            class_group: enr.class_group || st.class_group || "",
+            student_group: enr.student_group || st.student_group || "-"
+          };
+        }).sort((a, b) => String(a.student_code).localeCompare(String(b.student_code)));
+      }
+
+      // กรณีวิชายังไม่มี enrollments ให้ดึงจาก students ตามห้อง
+      return state.students
+        .filter(s => cls === "ALL" || s.class_group === cls)
+        .sort((a, b) => String(a.student_code).localeCompare(String(b.student_code)));
+    }
+
+    function getFilteredAssignments() {
+      const subj = state.selectedSubjectName;
+      const cls = document.getElementById("classSelect").value;
+      return state.assignments.filter(a =>
+        a.subject === subj && (cls === "ALL" || !a.class_group || a.class_group === cls)
+      );
+    }
+
+    // ==================== 1. TAB: ตารางคะแนน & ส่งงาน ====================
+    function renderGradesTab() {
+      const container = document.getElementById("tabContent");
+      const students = getFilteredStudents();
+      const assigns = getFilteredAssignments();
+
+      if (assigns.length === 0) {
+        container.innerHTML = `<div class="text-center py-12 text-slate-500">ยังไม่มีรายการชิ้นงานในรายวิชา <b>${escapeHtml(state.selectedSubjectName)}</b></div>`;
+        return;
+      }
+
+      // สร้าง Map ของการส่งงานล่าสุดของแต่ละคนในแต่ละชิ้นงาน
+      const subMap = new Map();
+      state.submissions.forEach(sub => {
+        const key = `${sub.student_code}__${sub.assignment_id}`;
+        const prev = subMap.get(key);
+        if (!prev || String(sub.submitted_at) > String(prev.submitted_at)) {
+          subMap.set(key, sub);
+        }
+      });
+
+      const totalMax = assigns.reduce((sum, a) => sum + (parseFloat(a.score) || 0), 0);
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      let headHtml = `
+        <th class="px-3 py-3 text-left bg-slate-100 sticky left-0 z-10">รหัส</th>
+        <th class="px-3 py-3 text-left bg-slate-100 sticky left-16 z-10">ชื่อ - สกุล</th>
+        <th class="px-2 py-3 text-center bg-slate-100">กลุ่ม</th>
+      `;
+      assigns.forEach((a, idx) => {
+        const isClosed = a.due_date && a.due_date < todayStr && !a.allow_after_due;
+        headHtml += `
+          <th class="px-3 py-2 text-center bg-slate-100 border-l border-slate-200 min-w-[115px]" title="${escapeHtml(a.title)}">
+            <div class="text-xs font-bold text-blue-800">งาน ${idx + 1} (${a.score || 0} คะแนน)</div>
+            <div class="text-[11px] text-slate-600 truncate max-w-[130px] mx-auto">${escapeHtml(a.title)}</div>
+            <div class="text-[10px] ${isClosed ? 'text-rose-600 font-bold' : 'text-slate-400'}">
+              ${isClosed ? 'ปิดรับส่งแล้ว' : (a.due_date || '-')}
+            </div>
+          </th>`;
+      });
+      headHtml += `<th class="px-3 py-3 text-center bg-blue-50 text-blue-900 font-bold border-l border-slate-200">รวม (${totalMax})</th>`;
+
+      let bodyHtml = "";
+      students.forEach(stu => {
+        const isSelf = state.studentUser && state.studentUser.student_code === stu.student_code;
+        let sumScore = 0;
+
+        let cellsHtml = `
+          <td class="px-3 py-2.5 font-mono text-sm bg-white sticky left-0 z-10">${escapeHtml(stu.student_code)}</td>
+          <td class="px-3 py-2.5 font-medium bg-white sticky left-16 z-10 ${isSelf ? 'text-blue-700 font-bold' : ''}">${escapeHtml(stu.name)}</td>
+          <td class="px-2 py-2.5 text-center text-xs text-slate-500">${escapeHtml(stu.student_group || '-')}</td>
+        `;
+
+        assigns.forEach(a => {
+          const key = `${stu.student_code}__${a.id}`;
+          const sub = subMap.get(key);
+          const isClosed = a.due_date && a.due_date < todayStr && !a.allow_after_due;
+
+          if (sub) {
+            const sc = sub.score !== null && sub.score !== "" ? parseFloat(sub.score) : null;
+            if (sc !== null && !isNaN(sc)) sumScore += sc;
+
+            const badgeClass = sc !== null
+              ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+              : "bg-amber-100 text-amber-800 border-amber-300";
+            const label = sc !== null ? `${sc} คะแนน` : "รอตรวจ";
+
+            if (state.isTeacher) {
+              cellsHtml += `
+                <td class="px-2 py-2 text-center border-l border-slate-100">
+                  <button onclick="openGradeModal('${escapeHtml(sub.submission_id)}', '${escapeHtml(stu.student_code)}', '${escapeHtml(stu.name)}', '${escapeHtml(a.id)}')"
+                    class="px-2.5 py-1 rounded-lg border text-xs font-bold ${badgeClass} hover:opacity-80 transition">
+                    ${label}
+                  </button>
+                </td>`;
+            } else if (isSelf && !isClosed) {
+              cellsHtml += `
+                <td class="px-2 py-2 text-center border-l border-slate-100">
+                  <button onclick="openSubmitModal('${escapeHtml(a.id)}', '${escapeHtml(a.title)}', '${escapeHtml(sub.link || '')}')"
+                    class="px-2.5 py-1 rounded-lg border text-xs font-bold ${badgeClass}">
+                    ${label} (ส่งใหม่)
+                  </button>
+                </td>`;
+            } else {
+              cellsHtml += `
+                <td class="px-2 py-2 text-center border-l border-slate-100">
+                  <span class="inline-block px-2.5 py-1 rounded-lg border text-xs font-bold ${badgeClass}">${label}</span>
+                </td>`;
+            }
+          } else {
+            // ยังไม่ส่งงาน
+            if (state.isTeacher) {
+              cellsHtml += `
+                <td class="px-2 py-2 text-center border-l border-slate-100">
+                  <button onclick="openGradeModal('', '${escapeHtml(stu.student_code)}', '${escapeHtml(stu.name)}', '${escapeHtml(a.id)}')"
+                    class="px-2 py-1 rounded-lg text-xs text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+                    - ให้คะแนน -
+                  </button>
+                </td>`;
+            } else if (isSelf) {
+              if (isClosed) {
+                cellsHtml += `<td class="px-2 py-2 text-center border-l border-slate-100"><span class="text-xs text-rose-500 font-semibold">เลยกำหนด</span></td>`;
+              } else {
+                cellsHtml += `
+                  <td class="px-2 py-2 text-center border-l border-slate-100">
+                    <button onclick="openSubmitModal('${escapeHtml(a.id)}', '${escapeHtml(a.title)}', '')"
+                      class="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs">
+                      ส่งงาน
+                    </button>
+                  </td>`;
+              }
+            } else {
+              cellsHtml += `<td class="px-2 py-2 text-center border-l border-slate-100 text-xs text-slate-300">ยังไม่ส่ง</td>`;
+            }
+          }
+        });
+
+        cellsHtml += `<td class="px-3 py-2.5 text-center font-bold text-blue-800 bg-blue-50/40 border-l border-slate-200">${sumScore}</td>`;
+        bodyHtml += `<tr class="border-b border-slate-100 hover:bg-slate-50 ${isSelf ? 'bg-blue-50/30' : ''}">${cellsHtml}</tr>`;
+      });
+
+      container.innerHTML = `
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+          <div class="text-sm text-slate-600">
+            นักเรียนทั้งหมด <b>${students.length}</b> คน • ชิ้นงาน <b>${assigns.length}</b> รายการ
+          </div>
+          ${!state.isTeacher && !state.studentUser
+            ? `<div class="text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">กดปุ่ม <b>"เข้าสู่ระบบ"</b> มุมขวาบนเพื่อส่งงานของตนเอง</div>`
+            : ""}
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-sm border-collapse">
+            <thead><tr class="border-b border-slate-200 text-slate-700">${headHtml}</tr></thead>
+            <tbody>${bodyHtml}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // ==================== 2. TAB: รายการชิ้นงาน ====================
+    function renderAssignmentsTab() {
+      const container = document.getElementById("tabContent");
+      const assigns = getFilteredAssignments();
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      let topBar = `
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-lg font-bold text-slate-800">รายการชิ้นงาน (${assigns.length})</h2>
+          ${state.isTeacher
+            ? `<button onclick="openAssignModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow">+ เพิ่มชิ้นงานใหม่</button>`
+            : ""}
+        </div>
+      `;
+
+      if (assigns.length === 0) {
+        container.innerHTML = topBar + `<div class="text-center py-10 text-slate-500">ยังไม่มีชิ้นงานในรายวิชานี้</div>`;
+        return;
+      }
+
+      const cards = assigns.map((a, i) => {
+        const isClosed = a.due_date && a.due_date < todayStr && !a.allow_after_due;
+        return `
+          <div class="p-4 rounded-2xl border border-slate-200 hover:border-blue-300 bg-slate-50/50 flex flex-col md:flex-row justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800">งานที่ ${i + 1}</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-700">${a.work_type === 'group' ? 'งานกลุ่ม' : 'งานเดี่ยว'}</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${isClosed ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+                  ${isClosed ? 'ปิดรับส่งหลังกำหนด' : 'เปิดรับส่ง'}
+                </span>
+              </div>
+              <h3 class="text-base font-bold text-slate-900">${escapeHtml(a.title)}</h3>
+              <p class="text-sm text-slate-600">${escapeHtml(a.description || 'ไม่มีคำอธิบายเพิ่มเติม')}</p>
+              <div class="text-xs text-slate-500 pt-1">
+                คะแนนเต็ม: <b class="text-slate-800">${a.score}</b> • กำหนดส่ง: <b class="text-slate-800">${a.due_date || '-'}</b> • ห้อง: ${escapeHtml(a.class_group || 'ทุกห้อง')}
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 self-start md:self-center">
+              ${a.link ? `<a href="${escapeHtml(a.link)}" target="_blank" class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold text-blue-700">เปิดใบงาน</a>` : ""}
+              ${state.isTeacher ? `
+                <button onclick="toggleAllowLate('${escapeHtml(a.id)}', ${!a.allow_after_due})" class="px-3 py-1.5 rounded-xl border text-xs font-bold ${a.allow_after_due ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-white border-slate-300 text-slate-700'}">
+                  ${a.allow_after_due ? 'ล็อกการส่งย้อนหลัง' : 'เปิดรับส่งย้อนหลัง'}
+                </button>
+                <button onclick="deleteAssignment('${escapeHtml(a.id)}')" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold">
+                  ลบ
+                </button>
+              ` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      container.innerHTML = topBar + `<div class="space-y-3">${cards}</div>`;
+    }
+
+    // ==================== 3. TAB: เช็กชื่อเข้าเรียน ====================
+    function renderAttendanceTab() {
+      const container = document.getElementById("tabContent");
+      const students = getFilteredStudents();
+      const subj = state.selectedSubjectName;
+      const selDate = state.attendanceDate;
+
+      // ดึงบันทึกเช็กชื่อของวิชาและวันที่เลือก
+      const dayRecords = state.attendance.filter(r => r.subject === subj && r.check_date === selDate);
+      const statusByCode = new Map();
+      dayRecords.forEach(r => statusByCode.set(r.student_code, r.status));
+
+      // นับสรุปการเข้าเรียนทั้งเทอมของแต่ละคนในวิชานี้
+      const summaryMap = new Map();
+      state.attendance.filter(r => r.subject === subj).forEach(r => {
+        if (!summaryMap.has(r.student_code)) {
+          summaryMap.set(r.student_code, { มา: 0, สาย: 0, ลา: 0, ขาด: 0 });
+        }
+        const obj = summaryMap.get(r.student_code);
+        if (obj[r.status] !== undefined) obj[r.status]++;
+      });
+
+      const rowsHtml = students.map(stu => {
+        const curStatus = statusByCode.get(stu.student_code) || "มา";
+        const sum = summaryMap.get(stu.student_code) || { มา: 0, สาย: 0, ลา: 0, ขาด: 0 };
+
+        let statusCell = "";
+        if (state.isTeacher) {
+          const opts = ["มา", "สาย", "ลา", "ขาด"].map(st => {
+            const active = curStatus === st;
+            const color = st === "มา" ? "bg-emerald-600 text-white"
+              : st === "สาย" ? "bg-amber-500 text-white"
+              : st === "ลา" ? "bg-sky-600 text-white"
+              : "bg-rose-600 text-white";
+            return `
+              <label class="cursor-pointer">
+                <input type="radio" name="att_${escapeHtml(stu.student_code)}" value="${st}" ${active ? "checked" : ""} class="sr-only att-radio" data-code="${escapeHtml(stu.student_code)}" data-class="${escapeHtml(stu.class_group)}" onchange="highlightAttRadio(this)" />
+                <span class="inline-block px-2.5 py-1 rounded-lg text-xs font-bold border ${active ? color : 'bg-white text-slate-600 border-slate-300'}">${st}</span>
+              </label>`;
+          }).join(" ");
+          statusCell = `<td class="px-3 py-2 text-center space-x-1">${opts}</td>`;
+        } else {
+          const recorded = statusByCode.get(stu.student_code);
+          statusCell = `<td class="px-3 py-2 text-center text-xs font-bold">${recorded ? escapeHtml(recorded) : '<span class="text-slate-400">ยังไม่บันทึก</span>'}</td>`;
+        }
+
+        return `
+          <tr class="border-b border-slate-100 hover:bg-slate-50">
+            <td class="px-3 py-2 font-mono text-sm">${escapeHtml(stu.student_code)}</td>
+            <td class="px-3 py-2 font-medium">${escapeHtml(stu.name)}</td>
+            ${statusCell}
+            <td class="px-3 py-2 text-center text-xs text-slate-600">
+              มา <b>${sum.มา}</b> | สาย <b>${sum.สาย}</b> | ลา <b>${sum.ลา}</b> | ขาด <b class="text-rose-600">${sum.ขาด}</b>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      container.innerHTML = `
+        <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+          <div class="flex items-center gap-2">
+            <label class="text-sm font-bold text-slate-700">วันที่เช็กชื่อ:</label>
+            <input type="date" id="attDatePicker" value="${selDate}" onchange="state.attendanceDate = this.value; renderAttendanceTab();"
+              class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-semibold" />
+            <span class="text-xs text-slate-500">(${dayRecords.length > 0 ? 'บันทึกแล้ว ' + dayRecords.length + ' คน' : 'ยังไม่มีบันทึกวันนี้'})</span>
+          </div>
+          ${state.isTeacher
+            ? `<button onclick="saveDailyAttendance()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow">บันทึกการเช็กชื่อวันนี้</button>`
+            : ""}
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="bg-slate-100 border-b border-slate-200 text-slate-700">
+                <th class="px-3 py-2.5 text-left">รหัส</th>
+                <th class="px-3 py-2.5 text-left">ชื่อ - สกุล</th>
+                <th class="px-3 py-2.5 text-center">สถานะวันที่ ${selDate}</th>
+                <th class="px-3 py-2.5 text-center">สถิติสะสมทั้งเทอม</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function highlightAttRadio(radio) {
+      const name = radio.name;
+      document.querySelectorAll(`input[name="${name}"]`).forEach(r => {
+        const span = r.nextElementSibling;
+        span.className = "inline-block px-2.5 py-1 rounded-lg text-xs font-bold border bg-white text-slate-600 border-slate-300";
+      });
+      const st = radio.value;
+      const color = st === "มา" ? "bg-emerald-600 text-white"
+        : st === "สาย" ? "bg-amber-500 text-white"
+        : st === "ลา" ? "bg-sky-600 text-white"
+        : "bg-rose-600 text-white";
+      radio.nextElementSibling.className = `inline-block px-2.5 py-1 rounded-lg text-xs font-bold border ${color}`;
+    }
+
+    async function saveDailyAttendance() {
+      const subj = state.selectedSubjectName;
+      const checkDate = document.getElementById("attDatePicker").value;
+      const checkedRadios = document.querySelectorAll(".att-radio:checked");
+      if (checkedRadios.length === 0) return alert("ไม่พบรายชื่อนักเรียน");
+
+      const batchId = `ATT_${Date.now()}`;
+      const nowIso = new Date().toISOString();
+      const rowsToInsert = [];
+      const codes = [];
+
+      checkedRadios.forEach(r => {
+        const code = r.dataset.code;
+        codes.push(code);
+        rowsToInsert.push({
+          attendance_id: batchId,
+          check_date: checkDate,
+          student_code: code,
+          class_group: r.dataset.class || "",
+          subject: subj,
+          status: r.value,
+          recorded_at: nowIso,
+          term: state.term
+        });
+      });
+
+      try {
+        // ลบรายการเดิมของวันเดียวกัน วิชาเดียวกัน และนักเรียนกลุ่มนี้ก่อนบันทึกใหม่
+        await supabaseClient
+          .from("attendance")
+          .delete()
+          .eq("subject", subj)
+          .eq("check_date", checkDate)
+          .in("student_code", codes);
+
+        const { error } = await supabaseClient.from("attendance").insert(rowsToInsert);
+        if (error) throw error;
+
+        alert(`บันทึกการเช็กชื่อวันที่ ${checkDate} เรียบร้อยแล้ว (${rowsToInsert.length} คน)`);
+        await reloadAllData();
+      } catch (err) {
+        alert("บันทึกไม่สำเร็จ: " + err.message);
+      }
+    }
+
+    // ==================== 4. TAB: สื่อการสอน / ใบความรู้ ====================
+    function renderMaterialsTab() {
+      const container = document.getElementById("tabContent");
+      const subj = state.selectedSubjectName;
+      const mats = state.materials
+        .filter(m => m.subject === subj || m.subject_name === subj)
+        .sort((a, b) => (Number(a.unit_order || a.order_no || 0) - Number(b.unit_order || b.order_no || 0)));
+
+      const header = `
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-lg font-bold text-slate-800">สื่อการสอนและใบความรู้ (${mats.length})</h2>
+          ${state.isTeacher
+            ? `<button onclick="openModal('materialModal')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow">+ เพิ่มสื่อการสอน</button>`
+            : ""}
+        </div>
+      `;
+
+      if (mats.length === 0) {
+        container.innerHTML = header + `<div class="text-center py-10 text-slate-500">ยังไม่มีสื่อการสอนในรายวิชานี้</div>`;
+        return;
+      }
+
+      const listHtml = mats.map(m => {
+        const url = m.url || m.link || m.file_url || "";
+        return `
+          <div class="p-4 rounded-2xl border border-slate-200 bg-white hover:shadow-sm flex flex-col md:flex-row justify-between gap-3">
+            <div>
+              <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full">
+                หน่วยที่ ${escapeHtml(String(m.unit_order || m.order_no || '-'))} • ${escapeHtml(m.type || m.material_type || 'สื่อ')}
+              </span>
+              <h3 class="text-base font-bold text-slate-900 mt-1">${escapeHtml(m.title)}</h3>
+              <p class="text-sm text-slate-600">${escapeHtml(m.description || '')}</p>
+            </div>
+            <div class="flex items-center gap-2 self-start md:self-center">
+              ${url ? `<a href="${escapeHtml(url)}" target="_blank" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">เปิดดูสื่อ</a>` : ""}
+              ${state.isTeacher ? `<button onclick="deleteMaterial('${escapeHtml(m.id)}')" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">ลบ</button>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      container.innerHTML = header + `<div class="space-y-3">${listHtml}</div>`;
+    }
+
+    // ==================== 5. TAB: จัดการรายวิชา & นักเรียน (ครู) ====================
+    function renderManageTab() {
+      if (!state.isTeacher) return;
+      const container = document.getElementById("tabContent");
+      container.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/60">
+            <h3 class="font-bold text-base text-slate-800 mb-3">+ เพิ่มรายวิชาใหม่ในเทอม ${state.term}</h3>
+            <form onsubmit="handleAddSubject(event)" class="space-y-3">
+              <div class="grid grid-cols-2 gap-2">
+                <input type="text" id="newSubjCode" required placeholder="รหัสวิชา เช่น ว33206" class="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+                <input type="text" id="newSubjName" required placeholder="ชื่อวิชา เช่น ฟิสิกส์6" class="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm">บันทึกรายวิชา</button>
+            </form>
+          </div>
+
+          <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/60">
+            <h3 class="font-bold text-base text-slate-800 mb-2">สถานะฐานข้อมูล Supabase</h3>
+            <ul class="text-sm text-slate-600 space-y-1">
+              <li>• รายวิชาในเทอมนี้: <b>${state.subjects.length}</b> วิชา</li>
+              <li>• นักเรียนในเทอมนี้: <b>${state.students.length}</b> คน</li>
+              <li>• การลงทะเบียนเรียน: <b>${state.enrollments.length}</b> รายการ</li>
+              <li>• ชิ้นงานทั้งหมด: <b>${state.assignments.length}</b> งาน</li>
+              <li>• ประวัติการส่งงาน: <b>${state.submissions.length}</b> รายการ</li>
+            </ul>
+          </div>
+        </div>
+      `;
+    }
+
+    // ==================== AUTH & CRUD HANDLERS ====================
+
+    function switchLoginRole(role) {
+      const stuForm = document.getElementById("studentLoginForm");
+      const tchForm = document.getElementById("teacherLoginForm");
+      const tabStu = document.getElementById("roleTabStudent");
+      const tabTch = document.getElementById("roleTabTeacher");
+
+      if (role === "student") {
+        stuForm.classList.remove("hidden");
+        tchForm.classList.add("hidden");
+        tabStu.className = "flex-1 py-3 font-bold text-blue-700 bg-blue-50 border-b-2 border-blue-600";
+        tabTch.className = "flex-1 py-3 font-semibold text-slate-500 hover:bg-slate-50";
+      } else {
+        tchForm.classList.remove("hidden");
+        stuForm.classList.add("hidden");
+        tabTch.className = "flex-1 py-3 font-bold text-indigo-700 bg-indigo-50 border-b-2 border-indigo-600";
+        tabStu.className = "flex-1 py-3 font-semibold text-slate-500 hover:bg-slate-50";
+      }
+    }
+
+    function handleStudentLogin(e) {
+      e.preventDefault();
+      const code = document.getElementById("stuCodeInput").value.trim();
+      const pass = document.getElementById("stuPassInput").value.trim();
+
+      const found = state.students.find(s => String(s.student_code).trim() === code);
+      if (!found) {
+        return alert(`ไม่พบรหัสนักเรียน "${code}" ในภาคเรียน ${state.term}`);
+      }
+      if (found.student_pass && String(found.student_pass).trim() !== "" && String(found.student_pass).trim() !== pass) {
+        return alert("รหัสผ่านนักเรียนไม่ถูกต้อง");
+      }
+
+      state.isTeacher = false;
+      state.studentUser = {
+        student_code: found.student_code,
+        name: found.name,
+        class_group: found.class_group,
+        student_group: found.student_group
+      };
+      localStorage.setItem("wcg_student", JSON.stringify(state.studentUser));
+      updateAuthUI();
+      closeModal("loginModal");
+      renderCurrentTab();
+    }
+
+    async function handleTeacherLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById("teacherEmailInput").value.trim();
+      const password = document.getElementById("teacherPassInput").value;
+
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) {
+        return alert("ล็อกอินครูไม่สำเร็จ: " + error.message);
+      }
+
+      state.isTeacher = true;
+      state.teacherEmail = data.user.email;
+      state.studentUser = null;
+      localStorage.removeItem("wcg_student");
+      updateAuthUI();
+      closeModal("loginModal");
+      renderCurrentTab();
+    }
+
+    async function logoutAll() {
+      if (state.isTeacher) {
+        await supabaseClient.auth.signOut();
+      }
+      state.isTeacher = false;
+      state.teacherEmail = "";
+      state.studentUser = null;
+      localStorage.removeItem("wcg_student");
+      if (state.activeTab === "manage") state.activeTab = "grades";
+      updateAuthUI();
+      renderCurrentTab();
+    }
+
+    // นักเรียนส่งงาน
+    function openSubmitModal(assignId, title, existingLink) {
+      document.getElementById("subAssignId").value = assignId;
+      document.getElementById("submitModalTitle").textContent = `ส่งงาน: ${title}`;
+      document.getElementById("subLinkInput").value = existingLink || "";
+      document.getElementById("subCommentInput").value = "";
+      openModal("submitWorkModal");
+    }
+
+    async function handleSubmitWork(e) {
+      e.preventDefault();
+      if (!state.studentUser) return alert("กรุณาเข้าสู่ระบบนักเรียนก่อน");
+
+      const payload = {
+        submission_id: `SUB_${Date.now()}_${Math.floor(Math.random() * 900 + 100)}`,
+        student_code: state.studentUser.student_code,
+        assignment_id: document.getElementById("subAssignId").value,
+        link: document.getElementById("subLinkInput").value.trim(),
+        comment: document.getElementById("subCommentInput").value.trim(),
+        status: "ส่งแล้ว",
+        submitted_at: new Date().toISOString()
+      };
+
+      const { error } = await supabaseClient.from("submissions").insert([payload]);
+      if (error) {
+        return alert("ส่งงานไม่สำเร็จ: " + error.message);
+      }
+
+      closeModal("submitWorkModal");
+      alert("ส่งงานเรียบร้อยแล้ว!");
+      await reloadAllData();
+    }
+
+    // ครูตรวจให้คะแนน + พรีวิวภาพขนาดใหญ่แนวตั้ง
+    function openGradeModal(subId, stuCode, stuName, assignId) {
+      const assign = state.assignments.find(a => a.id === assignId) || {};
+      const sub = state.submissions.find(s => s.submission_id === subId) || null;
+
+      document.getElementById("gradeSubId").value = subId;
+      document.getElementById("gradeStuCode").value = stuCode;
+      document.getElementById("gradeAssignId").value = assignId;
+      document.getElementById("gradeModalHeader").textContent = `${stuCode} ${stuName}`;
+      document.getElementById("gradeModalSubHeader").textContent = `งาน: ${assign.title || assignId}`;
+      document.getElementById("gradeMaxScore").textContent = assign.score || 10;
+      document.getElementById("gradeScoreInput").value = sub && sub.score !== null ? sub.score : (assign.score || 10);
+      document.getElementById("gradeCommentInput").value = sub?.comment || "";
+
+      const previewBox = document.getElementById("workPreviewContainer");
+      const rawLink = sub?.link || "";
+
+      if (!rawLink) {
+        previewBox.innerHTML = `<div class="py-8 text-slate-500 text-sm">นักเรียนยังไม่ได้แนบลิงก์ผลงาน (ครูสามารถกรอกคะแนนให้โดยตรงได้)</div>`;
+      } else {
+        const driveId = extractGoogleDriveId(rawLink);
+        if (driveId) {
+          // แสดงภาพขนาดใหญ่แนวตั้งจาก Google Drive + ปุ่มเปิดแท็บใหม่
+          const imgUrl = `https://drive.google.com/thumbnail?id=${driveId}&sz=w1200`;
+          previewBox.innerHTML = `
+            <div class="w-full flex justify-between items-center mb-2">
+              <span class="text-xs font-bold text-slate-600">ตัวอย่างผลงานจาก Google Drive</span>
+              <a href="${escapeHtml(rawLink)}" target="_blank" class="px-3 py-1 rounded-lg bg-blue-600 text-white text-xs font-bold">เปิดไฟล์ต้นฉบับในแท็บใหม่</a>
+            </div>
+            <img src="${imgUrl}" alt="ผลงานนักเรียน" class="w-full max-w-2xl max-h-[65vh] object-contain rounded-lg border bg-white shadow"
+              onerror="this.outerHTML='<div class=\\'py-6 text-center text-sm text-amber-700\\'>ไม่สามารถโหลดภาพตัวอย่างอัตโนมัติได้ กรุณากดปุ่มเปิดไฟล์ต้นฉบับด้านบน</div>'" />
+          `;
+        } else {
+          previewBox.innerHTML = `
+            <div class="py-6 text-center space-y-2">
+              <p class="text-sm text-slate-700 break-all">ลิงก์ผลงาน: <b>${escapeHtml(rawLink)}</b></p>
+              <a href="${escapeHtml(rawLink)}" target="_blank" class="inline-block px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow">
+                เปิดตรวจผลงานในแท็บใหม่ (Canva / เว็บภายนอก)
+              </a>
+            </div>
+          `;
+        }
+      }
+
+      openModal("gradeModal");
+    }
+
+    async function handleSaveGrade(e) {
+      e.preventDefault();
+      const subId = document.getElementById("gradeSubId").value;
+      const stuCode = document.getElementById("gradeStuCode").value;
+      const assignId = document.getElementById("gradeAssignId").value;
+      const score = parseFloat(document.getElementById("gradeScoreInput").value);
+      const comment = document.getElementById("gradeCommentInput").value.trim();
+
+      try {
+        if (subId) {
+          const { error } = await supabaseClient
+            .from("submissions")
+            .update({ score, comment, status: "ตรวจแล้ว" })
+            .eq("submission_id", subId);
+          if (error) throw error;
+        } else {
+          const { error } = await supabaseClient
+            .from("submissions")
+            .insert([{
+              submission_id: `SUB_${Date.now()}_${Math.floor(Math.random() * 900 + 100)}`,
+              student_code: stuCode,
+              assignment_id: assignId,
+              score,
+              comment,
+              status: "ตรวจแล้ว",
+              submitted_at: new Date().toISOString()
+            }]);
+          if (error) throw error;
+        }
+
+        closeModal("gradeModal");
+        await reloadAllData();
+      } catch (err) {
+        alert("บันทึกคะแนนไม่สำเร็จ: " + err.message);
+      }
+    }
+
+    // ครูเพิ่ม/แก้ไข/ลบชิ้นงาน
+    function openAssignModal() {
+      document.getElementById("editAssignId").value = "";
+      document.getElementById("assignTitleInput").value = "";
+      document.getElementById("assignScoreInput").value = "10";
+      document.getElementById("assignDueInput").value = new Date().toISOString().slice(0, 10);
+      document.getElementById("assignClassInput").value = document.getElementById("classSelect").value === "ALL" ? "" : document.getElementById("classSelect").value;
+      document.getElementById("assignDescInput").value = "";
+      document.getElementById("assignLinkInput").value = "";
+      document.getElementById("assignAllowLateInput").checked = false;
+      openModal("assignModal");
+    }
+
+    async function handleSaveAssignment(e) {
+      e.preventDefault();
+      const payload = {
+        id: `ID_${Date.now()}_${Math.floor(Math.random() * 900 + 100)}`,
+        title: document.getElementById("assignTitleInput").value.trim(),
+        subject: state.selectedSubjectName,
+        score: parseFloat(document.getElementById("assignScoreInput").value) || 10,
+        due_date: document.getElementById("assignDueInput").value,
+        description: document.getElementById("assignDescInput").value.trim(),
+        link: document.getElementById("assignLinkInput").value.trim(),
+        work_type: document.getElementById("assignTypeInput").value,
+        class_group: document.getElementById("assignClassInput").value.trim(),
+        term: state.term,
+        allow_after_due: document.getElementById("assignAllowLateInput").checked
+      };
+
+      const { error } = await supabaseClient.from("assignments").insert([payload]);
+      if (error) return alert("เพิ่มชิ้นงานไม่สำเร็จ: " + error.message);
+
+      closeModal("assignModal");
+      await reloadAllData();
+    }
+
+    async function toggleAllowLate(assignId, allowVal) {
+      const { error } = await supabaseClient
+        .from("assignments")
+        .update({ allow_after_due: allowVal })
+        .eq("id", assignId);
+      if (error) return alert("อัปเดตสถานะไม่สำเร็จ: " + error.message);
+      await reloadAllData();
+    }
+
+    async function deleteAssignment(assignId) {
+      if (!confirm("ยืนยันการลบชิ้นงานนี้? (หากมีประวัติการส่งงานผูกอยู่ อาจต้องลบประวัติการส่งก่อน)")) return;
+      const { error } = await supabaseClient.from("assignments").delete().eq("id", assignId);
+      if (error) return alert("ลบไม่สำเร็จ: " + error.message);
+      await reloadAllData();
+    }
+
+    // ครูเพิ่ม/ลบสื่อการสอน
+    async function handleSaveMaterial(e) {
+      e.preventDefault();
+      const payload = {
+        id: `MAT_${Date.now()}`,
+        subject: state.selectedSubjectName,
+        title: document.getElementById("matTitleInput").value.trim(),
+        unit_order: parseInt(document.getElementById("matOrderInput").value, 10) || 1,
+        type: document.getElementById("matTypeInput").value,
+        url: document.getElementById("matUrlInput").value.trim(),
+        description: document.getElementById("matDescInput").value.trim(),
+        term: state.term
+      };
+
+      const { error } = await supabaseClient.from("materials").insert([payload]);
+      if (error) return alert("บันทึกสื่อการสอนไม่สำเร็จ: " + error.message);
+
+      closeModal("materialModal");
+      await reloadAllData();
+    }
+
+    async function deleteMaterial(matId) {
+      if (!confirm("ยืนยันการลบสื่อการสอนนี้?")) return;
+      const { error } = await supabaseClient.from("materials").delete().eq("id", matId);
+      if (error) return alert("ลบไม่สำเร็จ: " + error.message);
+      await reloadAllData();
+    }
+
+    // ครูเพิ่มรายวิชา
+    async function handleAddSubject(e) {
+      e.preventDefault();
+      const code = document.getElementById("newSubjCode").value.trim();
+      const name = document.getElementById("newSubjName").value.trim();
+      const payload = {
+        id: `SUBJ_${Date.now()}`,
+        code,
+        name,
+        term: state.term
+      };
+      const { error } = await supabaseClient.from("subjects").insert([payload]);
+      if (error) return alert("เพิ่มรายวิชาไม่สำเร็จ: " + error.message);
+      await reloadAllData();
+    }
+
+    // ส่งออกรายงานคะแนนเป็น Excel (.xls)
+    function exportGradesToExcel() {
+      const students = getFilteredStudents();
+      const assigns = getFilteredAssignments();
+      const subMap = new Map();
+      state.submissions.forEach(s => subMap.set(`${s.student_code}__${s.assignment_id}`, s));
+
+      let html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body><table border="1">`;
+      html += `<tr><th>รหัสนักเรียน</th><th>ชื่อ-สกุล</th><th>ห้อง</th>`;
+      assigns.forEach(a => { html += `<th>${escapeHtml(a.title)} (${a.score})</th>`; });
+      html += `<th>คะแนนรวม</th></tr>`;
+
+      students.forEach(stu => {
+        let total = 0;
+        html += `<tr><td>'${escapeHtml(stu.student_code)}</td><td>${escapeHtml(stu.name)}</td><td>${escapeHtml(stu.class_group)}</td>`;
+        assigns.forEach(a => {
+          const s = subMap.get(`${stu.student_code}__${a.id}`);
+          const sc = s && s.score !== null && s.score !== "" ? parseFloat(s.score) : 0;
+          total += isNaN(sc) ? 0 : sc;
+          html += `<td>${s && s.score !== null ? sc : ""}</td>`;
+        });
+        html += `<td>${total}</td></tr>`;
+      });
+      html += `</table></body></html>`;
+
+      const blob = new Blob(["\ufeff", html], { type: "application/vnd.ms-excel" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Grade_Report_${state.selectedSubjectName}_${state.term.replace("/", "-")}.xls`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Helper Functions
+    function openModal(id) { document.getElementById(id).classList.remove("hidden"); }
+    function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
+
+    function extractGoogleDriveId(url) {
+      const m = String(url).match(/(?:\/file\/d\/|id=|\/d\/)([a-zA-Z0-9_-]{20,})/);
+      return m ? m[1] : null;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+  </script>
+</body>
+</html>
