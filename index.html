@@ -169,11 +169,35 @@
       border: 1px solid #dee2e6;
       background: #111827;
     }
-    #modalGrading .clean-work-frame-wrap.is-zoomed-drive .clean-work-frame {
-      width: 145%;
-      height: 145%;
-      transform: translate(-15.5%, 0) scale(1);
+    #modalGrading .clean-work-frame-wrap.is-auto-fit-width .clean-work-frame {
+      width: 155%;
+      height: 155%;
+      transform: translate(-17.75%, 0) scale(1);
       transform-origin: top center;
+    }
+    @media (orientation: landscape) {
+      #modalGrading .clean-work-frame-wrap.is-auto-fit-width .clean-work-frame {
+        width: 128%;
+        height: 128%;
+        transform: translate(-10.9%, 0) scale(1);
+        transform-origin: top center;
+      }
+      #modalGrading .clean-work-frame-wrap {
+        min-height: clamp(240px, 62dvh, 760px);
+      }
+    }
+    .clean-work-frame-wrap.has-direct-img {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      background: #000;
+    }
+    .clean-work-frame-wrap.has-direct-img .clean-work-img {
+      width: 100%;
+      max-width: 100%;
+      height: auto;
+      min-height: 100%;
+      object-fit: contain;
+      display: block;
     }
     .clean-work-toolbar {
       position: absolute;
@@ -705,6 +729,7 @@
       </div>
     </div>
   </div>
+
   <!-- MODALS -->
   <div class="modal fade" id="mdlSubject" tabindex="-1"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content">
     <div class="modal-header modal-header-custom"><h5 class="modal-title fw-bold"><i class="bi bi-book-half me-2"></i>จัดการรายวิชา</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
@@ -861,6 +886,7 @@
     </div>
     <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ปิด</button></div>
   </div></div></div>
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
   <script>
     const SUPABASE_URL = 'https://ykeycgoeqhpyisisnfna.supabase.co';
@@ -1133,11 +1159,39 @@
       return { embedUrl: u, kind: 'link', originalUrl: u, canEmbed: true, driveId: '' };
     }
 
+    function syncEmbedOrientationFit_() {
+      const isLandscape = window.matchMedia('(orientation: landscape)').matches;
+      document.querySelectorAll('#modalGrading .clean-work-frame-wrap.has-direct-img .clean-work-img').forEach(img => {
+        img.style.width = '100%';
+        img.style.height = 'auto';
+        img.style.minHeight = '100%';
+        img.style.objectFit = isLandscape ? 'contain' : 'cover';
+      });
+    }
+
     function toggleDriveFrameZoom_(wrapId, btnEl) {
       const wrap = document.getElementById(wrapId);
       if (!wrap) return;
-      const active = wrap.classList.toggle('is-zoomed-drive');
+      const active = wrap.classList.toggle('is-auto-fit-width');
       if (btnEl) btnEl.classList.toggle('active', active);
+    }
+
+    function fallbackDriveImgToIframe_(wrapId, embedUrl, originalUrl) {
+      const wrap = document.getElementById(wrapId);
+      if (!wrap) return;
+      wrap.classList.remove('has-direct-img');
+      wrap.classList.add('is-auto-fit-width');
+      wrap.innerHTML = `
+        <div class="clean-work-toolbar">
+          <button type="button" class="btn btn-sm btn-dark bg-opacity-75 text-white border-light active" onclick="toggleDriveFrameZoom_('${wrapId}', this)" title="สลับขนาดความกว้าง">
+            <i class="bi bi-arrows-angle-expand"></i>
+          </button>
+          <a href="${escapeHtml(originalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-dark bg-opacity-75 text-white border-light" title="เปิดในแท็บใหม่">
+            <i class="bi bi-box-arrow-up-right"></i>
+          </a>
+        </div>
+        <iframe src="${escapeHtml(embedUrl)}" class="clean-work-frame" allow="fullscreen" allowfullscreen loading="lazy"></iframe>`;
+      syncEmbedOrientationFit_();
     }
 
     function buildSingleEmbedCardHtml(rawUrl, frameId, heightPx, idx = 0, total = 1) {
@@ -1156,19 +1210,29 @@
         ? `style="height: ${Number(heightPx)}px; min-height: ${Math.min(Number(heightPx), 360)}px;"`
         : '';
 
-      const zoomBtn = info.kind === 'drive-file'
-        ? `<button type="button" class="btn btn-sm btn-dark bg-opacity-75 text-white border-light" onclick="toggleDriveFrameZoom_('${wrapId}', this)" title="ขยายเต็มความกว้าง"><i class="bi bi-arrows-angle-expand"></i></button>`
-        : '';
       const openBtn = `<a href="${escapeHtml(info.originalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-dark bg-opacity-75 text-white border-light" title="เปิดในแท็บใหม่"><i class="bi bi-box-arrow-up-right"></i></a>`;
 
-      const mediaHtml = isDirectImg
-        ? `<img id="${safeId}" src="${escapeHtml(info.originalUrl)}" class="clean-work-img" alt="ผลงานนักเรียน" loading="lazy">`
-        : `<iframe id="${safeId}" src="${escapeHtml(info.embedUrl)}" class="clean-work-frame" allow="fullscreen" allowfullscreen loading="lazy"></iframe>`;
+      if (isDirectImg) {
+        return `<div class="${spacingClass} flex-grow-1 d-flex flex-column"><div id="${wrapId}" class="clean-work-frame-wrap has-direct-img" ${customHeight}><div class="clean-work-toolbar">${openBtn}</div><img id="${safeId}" src="${escapeHtml(info.originalUrl)}" class="clean-work-img" alt="ผลงานนักเรียน" loading="lazy" onload="syncEmbedOrientationFit_()"></div></div>`;
+      }
 
-      return `<div class="${spacingClass} flex-grow-1 d-flex flex-column"><div id="${wrapId}" class="clean-work-frame-wrap" ${customHeight}><div class="clean-work-toolbar">${zoomBtn}${openBtn}</div>${mediaHtml}</div></div>`;
+      if (info.kind === 'drive-file' && info.driveId) {
+        const directDriveImg = `https://lh3.googleusercontent.com/d/${info.driveId}=w2000`;
+        return `<div class="${spacingClass} flex-grow-1 d-flex flex-column"><div id="${wrapId}" class="clean-work-frame-wrap has-direct-img" ${customHeight}><div class="clean-work-toolbar">${openBtn}</div><img id="${safeId}" src="${escapeHtml(directDriveImg)}" class="clean-work-img" alt="ผลงานนักเรียน" onload="syncEmbedOrientationFit_()" onerror="fallbackDriveImgToIframe_('${wrapId}', '${escapeHtml(info.embedUrl)}', '${escapeHtml(info.originalUrl)}')"></div></div>`;
+      }
+
+      const zoomBtn = info.kind === 'drive-file'
+        ? `<button type="button" class="btn btn-sm btn-dark bg-opacity-75 text-white border-light active" onclick="toggleDriveFrameZoom_('${wrapId}', this)" title="สลับขนาดความกว้าง"><i class="bi bi-arrows-angle-expand"></i></button>`
+        : '';
+
+      return `<div class="${spacingClass} flex-grow-1 d-flex flex-column"><div id="${wrapId}" class="clean-work-frame-wrap is-auto-fit-width" ${customHeight}><div class="clean-work-toolbar">${zoomBtn}${openBtn}</div><iframe id="${safeId}" src="${escapeHtml(info.embedUrl)}" class="clean-work-frame" allow="fullscreen" allowfullscreen loading="lazy"></iframe></div></div>`;
     }
 
     function buildInlineSubmissionViewerHtml(rawUrl, prefix = 'sub_frame', h = 0) { const urls = splitSubmissionUrls(rawUrl); return urls.length ? urls.map((u, i) => `<div class="w-100">${buildSingleEmbedCardHtml(u, `${prefix}_${i}`, h, i, urls.length)}</div>`).join('') : '<span class="text-muted">ยังไม่มีลิงก์ผลงานที่ส่ง</span>'; }
+
+    window.addEventListener('orientationchange', () => setTimeout(syncEmbedOrientationFit_, 150));
+    window.addEventListener('resize', () => syncEmbedOrientationFit_());
+    document.getElementById('modalGrading')?.addEventListener('shown.bs.modal', syncEmbedOrientationFit_);
 
     window.addEventListener('DOMContentLoaded', async () => {
       const attDate = document.getElementById('att-date');
