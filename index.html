@@ -34,32 +34,75 @@
       background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
       color: white;
     }
+
+    /* แท็บเมนูครู: บรรทัดเดียว เลื่อนแนวนอนได้ ไม่ตัดบรรทัด */
+    #teacher-dashboard .nav-pills {
+      display: flex;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+      -webkit-overflow-scrolling: touch;
+    }
+    #teacher-dashboard .nav-pills .nav-item {
+      flex: 0 0 auto;
+    }
+    #teacher-dashboard .nav-pills .nav-link {
+      white-space: nowrap;
+      color: #334155;
+    }
     .nav-pills .nav-link.active {
       background-color: var(--primary-color);
+      color: #fff;
       font-weight: 600;
     }
-    .nav-pills .nav-link { color: #334155; }
+
     .badge-status { font-size: 0.85rem; padding: 0.45em 0.75em; border-radius: 8px; }
     .cursor-pointer { cursor: pointer; }
     .student-name-cell { white-space: nowrap; }
 
-    /* ตารางตรึงหัวและคอลัมน์ */
+    /* ตารางตรึงหัวและคอลัมภ์ (รหัส + ชื่อ-นามสกุล) */
     .table-freeze-wrap-md { max-height: 62vh; overflow: auto; border-radius: 10px; }
     .table-sticky-freeze thead th {
-      position: sticky; top: 0; z-index: 20;
-      background-color: #f8fafc !important; color: #0f172a;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background-color: #f8fafc !important;
+      color: #0f172a;
       box-shadow: inset 0 -1px 0 #cbd5e1;
     }
     .table-sticky-freeze tbody tr td:first-child:not(.no-sticky-first),
     .table-sticky-freeze thead tr th:first-child:not(.no-sticky-first) {
-      position: sticky; left: 0; z-index: 15; background-color: #ffffff;
+      position: sticky;
+      left: 0;
+      z-index: 15;
+      background-color: #ffffff;
+      box-shadow: inset -1px 0 0 #e2e8f0;
     }
-    .table-sticky-freeze thead tr th:first-child:not(.no-sticky-first) { z-index: 25; background-color: #f1f5f9 !important; }
+    .table-sticky-freeze thead tr th:first-child:not(.no-sticky-first) {
+      z-index: 25;
+      background-color: #f1f5f9 !important;
+    }
+
+    .freeze-two-cols {
+      --col1-w: 90px;
+    }
     .freeze-two-cols thead tr th:nth-child(2),
     .freeze-two-cols tbody tr td:nth-child(2) {
-      position: sticky; left: 82px; z-index: 14; background-color: #ffffff;
+      position: sticky;
+      left: var(--col1-w);
+      z-index: 14;
+      background-color: #ffffff;
+      box-shadow: 2px 0 5px -2px rgba(15, 23, 42, 0.14);
     }
-    .freeze-two-cols thead tr th:nth-child(2) { z-index: 24; background-color: #f1f5f9 !important; }
+    .freeze-two-cols thead tr th:nth-child(2) {
+      z-index: 24;
+      background-color: #f1f5f9 !important;
+    }
+    .freeze-two-cols tbody tr:hover td:first-child:not(.no-sticky-first),
+    .freeze-two-cols tbody tr:hover td:nth-child(2) {
+      background-color: #f8fafc;
+    }
     .table-report-single-line th, .table-report-single-line td { white-space: nowrap; }
 
     /* กรอบพรีวิวผลงาน */
@@ -312,7 +355,7 @@
           </div>
         </div>
 
-        <!-- Navigation Pills -->
+        <!-- Navigation Pills (บรรทัดเดียว เลื่อนแนวนอนได้) -->
         <ul class="nav nav-pills gap-1 mb-3 bg-white p-2 rounded-3 shadow-sm">
           <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tab-subjects" onclick="renderSubjects()">1. รายวิชา</button></li>
           <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-students" onclick="renderStudents()">2. นักเรียน</button></li>
@@ -363,7 +406,7 @@
                   <button class="btn btn-primary btn-sm fw-bold" onclick="openStudentModal()"><i class="bi bi-plus-lg me-1"></i> เพิ่ม / นำเข้านักเรียน</button>
                 </div>
                 <div class="table-responsive table-freeze-wrap-md">
-                  <table class="table table-hover align-middle table-sticky-freeze mb-0">
+                  <table class="table table-hover align-middle table-sticky-freeze freeze-two-cols mb-0" style="--col1-w: 95px;">
                     <thead><tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>เพศ</th><th>ชั้น / ห้อง</th><th>กลุ่ม / ภาคเรียน</th><th class="text-center">จัดการ</th></tr></thead>
                     <tbody id="tbl-students"></tbody>
                   </table>
@@ -444,7 +487,7 @@
                   </div>
                 </div>
                 <div class="table-responsive table-freeze-wrap-md">
-                  <table class="table table-bordered table-hover align-middle table-sticky-freeze mb-0">
+                  <table class="table table-bordered table-hover align-middle table-sticky-freeze freeze-two-cols mb-0" style="--col1-w: 90px;">
                     <thead id="tbl-grading-header"></thead>
                     <tbody id="tbl-grading-body"></tbody>
                   </table>
@@ -468,7 +511,7 @@
                   </div>
                 </div>
                 <div class="table-responsive table-freeze-wrap-md">
-                  <table class="table table-hover align-middle table-sticky-freeze mb-0">
+                  <table class="table table-hover align-middle table-sticky-freeze freeze-two-cols mb-0" style="--col1-w: 95px;">
                     <thead><tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th class="text-center">สถานะ</th></tr></thead>
                     <tbody id="tbl-attendance-body"></tbody>
                   </table>
@@ -483,7 +526,7 @@
                   <button class="btn btn-success btn-sm fw-bold" onclick="exportAttendanceSummaryToExcel()"><i class="bi bi-file-earmark-excel me-1"></i> ส่งออกสรุป</button>
                 </div>
                 <div class="table-responsive table-freeze-wrap-md">
-                  <table class="table table-bordered table-hover align-middle table-sticky-freeze mb-0">
+                  <table class="table table-bordered table-hover align-middle table-sticky-freeze freeze-two-cols mb-0" style="--col1-w: 85px;">
                     <thead>
                       <tr>
                         <th class="text-center">รหัส</th><th>ชื่อ-นามสกุล</th><th class="text-center">มา</th><th class="text-center">สาย</th><th class="text-center">ลา</th><th class="text-center">ขาด</th><th class="text-center">รวม</th><th class="text-center">ร้อยละ</th><th class="text-center">สิทธิ์สอบ</th><th class="text-center">ประวัติ</th>
@@ -1175,7 +1218,7 @@
       const c = document.getElementById('container-enrollments'); if (!c) return; const term = getCurrentTerm(); const cls = document.getElementById('flt-enr-class')?.value || ''; const sbj = document.getElementById('flt-enr-subject')?.value || ''; const q = (document.getElementById('search-enr-text')?.value || '').trim().toLowerCase();
       const rows = globalEnrollments.filter(e => normalizeTerm(e.term) === term && (!cls || e.classGroup === cls) && (!sbj || e.subjectName === sbj) && (!q || e.studentName.toLowerCase().includes(q) || normalizeCode(e.studentCode).toLowerCase().includes(q) || (e.studentGroup || '').toLowerCase().includes(q)));
       if (!rows.length) { c.innerHTML = `<p class="text-center text-muted py-4">ไม่พบข้อมูลการลงทะเบียนเรียนในภาคเรียน ${escapeHtml(term)}</p>`; return; }
-      c.innerHTML = `<div class="table-responsive table-freeze-wrap-md"><table class="table table-hover align-middle table-sticky-freeze"><thead><tr><th>ชื่อ-นามสกุล</th><th>ระดับชั้น</th><th>รายวิชา</th><th>กลุ่มเรียน</th><th class="text-center">ภาคเรียน</th><th>วันที่ลงทะเบียน</th><th class="text-center">จัดการ</th></tr></thead><tbody>${rows.map(e => `<tr><td class="fw-bold">${escapeHtml(e.studentName)}</td><td>${escapeHtml(e.classGroup)}</td><td>${escapeHtml(e.subjectName)}</td><td><span class="badge bg-primary-subtle text-primary border">${escapeHtml(e.studentGroup || '-')}</span></td><td class="text-center"><span class="badge bg-info text-dark">${escapeHtml(normalizeTerm(e.term))}</span></td><td class="small text-muted">${escapeHtml(formatDateDisplay(e.enrolledAt))}</td><td class="text-center"><button class="btn btn-sm btn-outline-primary me-1" onclick="openEditEnrollmentModal('${escapeHtml(e.id)}')"><i class="bi bi-pencil-square"></i></button><button class="btn btn-sm btn-outline-danger" onclick="confirmDeleteEnrollment('${escapeHtml(e.id)}')"><i class="bi bi-trash"></i></button></td></tr>`).join('')}</tbody></table></div>`;
+      c.innerHTML = `<div class="table-responsive table-freeze-wrap-md"><table class="table table-hover align-middle table-sticky-freeze freeze-two-cols" style="--col1-w: 130px;"><thead><tr><th>ระดับชั้น</th><th>ชื่อ-นามสกุล</th><th>รายวิชา</th><th>กลุ่มเรียน</th><th class="text-center">ภาคเรียน</th><th>วันที่ลงทะเบียน</th><th class="text-center">จัดการ</th></tr></thead><tbody>${rows.map(e => `<tr><td>${escapeHtml(e.classGroup)}</td><td class="student-name-cell fw-bold">${escapeHtml(e.studentName)}</td><td>${escapeHtml(e.subjectName)}</td><td><span class="badge bg-primary-subtle text-primary border">${escapeHtml(e.studentGroup || '-')}</span></td><td class="text-center"><span class="badge bg-info text-dark">${escapeHtml(normalizeTerm(e.term))}</span></td><td class="small text-muted">${escapeHtml(formatDateDisplay(e.enrolledAt))}</td><td class="text-center"><button class="btn btn-sm btn-outline-primary me-1" onclick="openEditEnrollmentModal('${escapeHtml(e.id)}')"><i class="bi bi-pencil-square"></i></button><button class="btn btn-sm btn-outline-danger" onclick="confirmDeleteEnrollment('${escapeHtml(e.id)}')"><i class="bi bi-trash"></i></button></td></tr>`).join('')}</tbody></table></div>`;
     }
     function openAddEnrollmentModal() { populateClassFilterDropdowns(); populateSubjectFilterDropdowns(); document.getElementById('add-enr-group').value = ''; filterStudentsByClassForAdd(); new bootstrap.Modal(document.getElementById('addEnrollmentModal')).show(); }
     function filterStudentsByClassForAdd() { const cls = document.getElementById('add-enr-class').value, term = getCurrentTerm(), el = document.getElementById('add-enr-students-list'); const list = globalStudents.filter(s => s.classGroup === cls && isStudentInTerm(s, term)); el.innerHTML = list.length ? list.map((s, i) => `<div class="form-check py-1 border-bottom"><input class="form-check-input enr-std-checkbox" type="checkbox" value="${escapeHtml(s.name)}" id="enr_chk_${i}" checked><label class="form-check-label w-100 cursor-pointer" for="enr_chk_${i}"><span class="badge bg-secondary me-2">${escapeHtml(normalizeCode(s.studentCode))}</span><strong>${escapeHtml(s.name)}</strong></label></div>`).join('') : '<p class="text-muted text-center mb-0">ไม่พบรายชื่อนักเรียน</p>'; }
@@ -1292,7 +1335,7 @@
       const totalMax = tasks.reduce((sum, a) => sum + Number(a.score || 0), 0);
       let students = getEnrolledStudentsForContext_(cls, sbj, term);
       if (q) students = students.filter(s => normalizeCode(s.studentCode).toLowerCase().includes(q) || s.name.toLowerCase().includes(q));
-      let html = `<table id="tbl-reports" class="table table-bordered table-hover align-middle table-sticky-freeze table-report-single-line mb-0"><thead><tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>ชั้น</th>${tasks.map(a => `<th class="text-center">${escapeHtml(a.title)}<br><small>(${Number(a.score || 0)})</small></th>`).join('')}<th class="text-center">รวม (${totalMax})</th><th class="text-center">%</th><th class="text-center">เกรด</th></tr></thead><tbody>`;
+      let html = `<table id="tbl-reports" class="table table-bordered table-hover align-middle table-sticky-freeze freeze-two-cols table-report-single-line mb-0" style="--col1-w: 90px;"><thead><tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>ชั้น</th>${tasks.map(a => `<th class="text-center">${escapeHtml(a.title)}<br><small>(${Number(a.score || 0)})</small></th>`).join('')}<th class="text-center">รวม (${totalMax})</th><th class="text-center">%</th><th class="text-center">เกรด</th></tr></thead><tbody>`;
       students.forEach(s => { const code = normalizeCode(s.studentCode); let sum = 0; const cells = tasks.map(a => { const sub = globalSubmissions.find(x => normalizeCode(x.studentCode) === code && x.assignmentId === String(a.id).trim()); const val = (sub && sub.status !== 'ส่งงานผิด' && sub.score !== '' && !isNaN(Number(sub.score))) ? Number(sub.score) : 0; sum += val; return `<td class="text-center">${sub && sub.score !== '' && sub.status !== 'ส่งงานผิด' ? val : '-'}</td>`; }).join(''); const pct = totalMax > 0 ? (sum / totalMax) * 100 : 0; html += `<tr><td class="fw-bold">${escapeHtml(code)}</td><td class="student-name-cell">${escapeHtml(s.name)}</td><td>${escapeHtml(s.classGroup)}</td>${cells}<td class="text-center fw-bold text-primary">${sum}</td><td class="text-center">${pct.toFixed(1)}%</td><td class="text-center fw-bold">${getGradeFromPercent(pct)}</td></tr>`; });
       c.innerHTML = html + '</tbody></table>';
     }
