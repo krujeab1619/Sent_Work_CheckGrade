@@ -130,6 +130,28 @@
       border: 0;
       display: block;
     }
+    .paper-sheet-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      width: 100%;
+      background: #e9ecef;
+      padding: 12px;
+      border-radius: 10px;
+    }
+    .paper-sheet-page {
+      width: 100%;
+      background: #ffffff;
+      border-radius: 6px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+      overflow: hidden;
+    }
+    .paper-sheet-img {
+      width: 100%;
+      height: auto;
+      display: block;
+      object-fit: contain;
+    }
   </style>
 </head>
 <body>
@@ -918,48 +940,100 @@
     function onGlobalTermChange() { updateTermBadges(); populateClassFilterDropdowns(); populateSubjectFilterDropdowns(); if (loggedInStudent) renderStudentDashboardAfterLogin(loggedInStudent); if (isTeacherLoggedIn) { renderSubjects(); renderStudents(); renderEnrollmentsTable(); renderMaterialsTeacher(); renderAssignments(); if (document.getElementById('flt-grade-subject')?.value) renderGradingTable(); if (document.getElementById('att-subject')?.value) loadAttendanceList(); if (document.getElementById('flt-rpt-subject')?.value) renderReports(); } }
 
     function splitSubmissionUrls(raw) { const s = String(raw || '').trim(); if (!s) return []; const p = s.split(/[\r\n]+|,\s*(?=https?:\/\/)/i).map(x => x.trim()).filter(Boolean); return p.length ? p : [s]; }
+    function hasDriveFolderUrl(rawText) {
+      const urls = splitSubmissionUrls(rawText);
+      return urls.some(u =>
+        /drive\.google\.com\/(?:drive\/(?:u\/\d+\/)?)?(?:folders|embeddedfolderview)\b/i.test(u) ||
+        /[?&]folderId=/i.test(u)
+      );
+    }
     function formatCanvaEmbedUrl(u) { const m = String(u || '').match(/canva\.com\/design\/([a-zA-Z0-9_-]+)/i); return m ? `https://www.canva.com/design/${m[1]}/view?embed` : ''; }
-    function formatCanvaCleanViewUrl(u) { const m = String(u || '').match(/canva\.com\/design\/([a-zA-Z0-9_-]+)/i); return m ? `https://www.canva.com/design/${m[1]}/view` : String(u || '').trim(); }
 
     function resolveEmbedUrl(rawUrl) {
       const u = String(rawUrl || '').trim();
       if (!u) return { embedUrl: '', kind: 'none', originalUrl: '', canEmbed: false, driveId: '' };
 
       const df = u.match(/drive\.google\.com\/(?:drive\/(?:u\/\d+\/)?)?folders\/([a-zA-Z0-9_-]+)/);
-      if (df) return { embedUrl: `https://drive.google.com/embeddedfolderview?id=${df[1]}#list`, kind: 'drive-folder', originalUrl: u, canEmbed: true, driveId: df[1] };
+      if (df) return { embedUrl: '', kind: 'drive-folder', originalUrl: u, canEmbed: true, driveId: df[1] };
 
       const fi = u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
-      if (fi) return { embedUrl: `https://drive.google.com/file/d/${fi[1]}/preview`, kind: 'drive-file', originalUrl: u, canEmbed: true, driveId: fi[1] };
+      if (fi) return { embedUrl: `https://drive.google.com/file/d/${fi[1]}/preview`, kind: 'drive-image', originalUrl: u, canEmbed: true, driveId: fi[1] };
 
       const dp = u.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-      if (/drive\.google\.com/i.test(u) && dp) return { embedUrl: `https://drive.google.com/file/d/${dp[1]}/preview`, kind: 'drive-file', originalUrl: u, canEmbed: true, driveId: dp[1] };
+      if (/drive\.google\.com/i.test(u) && dp) return { embedUrl: `https://drive.google.com/file/d/${dp[1]}/preview`, kind: 'drive-image', originalUrl: u, canEmbed: true, driveId: dp[1] };
 
       const gd = u.match(/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([a-zA-Z0-9_-]+)/);
-      if (gd) return { embedUrl: `https://docs.google.com/${gd[1]}/d/${gd[2]}/preview`, kind: 'drive-file', originalUrl: u, canEmbed: true, driveId: gd[2] };
+      if (gd) return { embedUrl: `https://docs.google.com/${gd[1]}/d/${gd[2]}/preview`, kind: 'drive-doc', originalUrl: u, canEmbed: true, driveId: gd[2] };
 
       if (/^https?:\/\/(?:www\.)?canva\.link\//i.test(u)) return { embedUrl: '', kind: 'canva-short', originalUrl: u, canEmbed: false, driveId: '' };
 
       const ce = formatCanvaEmbedUrl(u);
       if (ce) return { embedUrl: ce, kind: 'canva', originalUrl: u, canEmbed: true, driveId: '' };
 
+      if (/\.(jpg|jpeg|png|webp|gif)(\?.*)?$/i.test(u)) return { embedUrl: u, kind: 'direct-image', originalUrl: u, canEmbed: true, driveId: '' };
+
       return { embedUrl: u, kind: 'link', originalUrl: u, canEmbed: true, driveId: '' };
+    }
+
+    function handleDriveImageFallback(imgEl, driveId, previewUrl) {
+      const step = Number(imgEl.dataset.fallbackStep || 0);
+      if (step === 0 && driveId) {
+        imgEl.dataset.fallbackStep = '1';
+        imgEl.src = `https://drive.google.com/thumbnail?id=${driveId}&sz=w2000`;
+      } else {
+        const wrap = imgEl.parentElement;
+        if (wrap) {
+          wrap.innerHTML = `<iframe src="${escapeHtml(previewUrl)}" style="width:100%;height:82dvh;min-height:720px;border:0;display:block;" allow="fullscreen" allowfullscreen></iframe>`;
+        }
+      }
     }
 
     function buildSingleEmbedCardHtml(rawUrl, frameId, heightPx, idx = 0, total = 1) {
       const info = resolveEmbedUrl(rawUrl);
       if (!info.originalUrl) return '';
       const safeId = String(frameId).replace(/[^a-zA-Z0-9_-]/g, '_');
-      const spacingClass = idx < total - 1 ? 'mb-3' : '';
 
       if (!info.canEmbed) {
-        return `<div class="border rounded bg-light p-3 text-center ${spacingClass}"><a href="${escapeHtml(info.originalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary fw-bold"><i class="bi bi-box-arrow-up-right me-1"></i> เปิดดูผลงาน</a></div>`;
+        return `<div class="paper-sheet-page p-3 text-center"><a href="${escapeHtml(info.originalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary fw-bold"><i class="bi bi-box-arrow-up-right me-1"></i> เปิดดูผลงาน</a></div>`;
+      }
+
+      if (info.kind === 'drive-folder') {
+        return `
+          <div class="paper-sheet-page p-4 text-center">
+            <div class="fw-bold text-dark mb-2"><i class="bi bi-folder2-open me-1"></i> ลิงก์นี้เป็นโฟลเดอร์ Google Drive กรุณาวางลิงก์ไฟล์รูปภาพแทนลิงก์โฟลเดอร์</div>
+            <a href="${escapeHtml(info.originalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary fw-bold">
+              <i class="bi bi-box-arrow-up-right me-1"></i> เปิดโฟลเดอร์เพื่อดูรูป
+            </a>
+          </div>
+        `;
+      }
+
+      if (info.kind === 'drive-image' && info.driveId) {
+        const directImgUrl = `https://lh3.googleusercontent.com/d/${info.driveId}`;
+        return `
+          <div class="paper-sheet-page">
+            <img src="${escapeHtml(directImgUrl)}"
+                 class="paper-sheet-img"
+                 loading="lazy"
+                 alt="หน้าที่ ${idx + 1}"
+                 onerror="handleDriveImageFallback(this, '${escapeHtml(info.driveId)}', '${escapeHtml(info.embedUrl)}')">
+          </div>
+        `;
+      }
+
+      if (info.kind === 'direct-image') {
+        return `<div class="paper-sheet-page"><img src="${escapeHtml(info.embedUrl)}" class="paper-sheet-img" loading="lazy" alt="หน้าที่ ${idx + 1}"></div>`;
       }
 
       const customHeight = Number(heightPx) > 0 ? `style="height: ${Number(heightPx)}px; min-height: 680px;"` : '';
-      return `<div class="${spacingClass}"><div id="${safeId}_wrap" class="clean-work-frame-wrap" ${customHeight}><iframe id="${safeId}" src="${escapeHtml(info.embedUrl)}" class="clean-work-frame" allow="fullscreen" allowfullscreen loading="lazy"></iframe></div></div>`;
+      return `<div class="paper-sheet-page"><div id="${safeId}_wrap" class="clean-work-frame-wrap" ${customHeight}><iframe id="${safeId}" src="${escapeHtml(info.embedUrl)}" class="clean-work-frame" allow="fullscreen" allowfullscreen loading="lazy"></iframe></div></div>`;
     }
 
-    function buildInlineSubmissionViewerHtml(rawUrl, prefix = 'sub_frame', h = 0) { const urls = splitSubmissionUrls(rawUrl); return urls.length ? urls.map((u, i) => `<div class="w-100">${buildSingleEmbedCardHtml(u, `${prefix}_${i}`, h, i, urls.length)}</div>`).join('') : '<span class="text-muted">ยังไม่มีลิงก์ผลงานที่ส่ง</span>'; }
+    function buildInlineSubmissionViewerHtml(rawUrl, prefix = 'sub_frame', h = 0) {
+      const urls = splitSubmissionUrls(rawUrl);
+      if (!urls.length) return '<span class="text-muted">ยังไม่มีลิงก์ผลงานที่ส่ง</span>';
+      return `<div class="paper-sheet-stack">${urls.map((u, i) => buildSingleEmbedCardHtml(u, `${prefix}_${i}`, h, i, urls.length)).join('')}</div>`;
+    }
 
     window.addEventListener('DOMContentLoaded', async () => {
       const attDate = document.getElementById('att-date');
@@ -1196,6 +1270,14 @@
       document.getElementById('tbl-student-score-summary').innerHTML = enrolled.length ? enrolled.map(n => { const tasks = globalAssignments.filter(a => normalizeTerm(a.term)===term && a.subject===n && (!a.classGroup || a.classGroup==='ทุกชั้น' || a.classGroup===std.classGroup)); let max=0, earn=0; tasks.forEach(t => { max += Number(t.score||0); const s = findEffectiveSubmissionForStudent(std, t, term).submission; if (s && s.status!=='ส่งงานผิด' && s.score!=='' && !isNaN(Number(s.score))) earn += Number(s.score); }); const pct = max ? (earn/max)*100 : 0; return `<tr><td class="fw-bold">${escapeHtml(n)}</td><td class="text-center">${tasks.length}</td><td class="text-center fw-bold text-primary">${earn}</td><td class="text-center">${max}</td><td class="text-center">${pct.toFixed(1)}%</td><td class="text-center"><span class="badge bg-primary fs-6">${getGradeFromPercent(pct)}</span></td></tr>`; }).join('') : '<tr><td colspan="6" class="text-center text-muted py-3 no-sticky-first">ไม่พบรายวิชาที่ลงทะเบียน</td></tr>';
     }
     function switchStudentSubTab(t) { currentStudentSubTab = t; document.getElementById('btn-std-tab-tasks').classList.toggle('active', t==='tasks'); document.getElementById('btn-std-tab-materials').classList.toggle('active', t==='materials'); document.getElementById('student-tasks-container').style.display = t==='tasks' ? 'block' : 'none'; document.getElementById('student-materials-container').style.display = t==='materials' ? 'block' : 'none'; if (t==='materials') renderStudentMaterialsList(); }
+    function handleStudentLinkInputCheck(id) {
+      const inputEl = document.getElementById(`submit-link-${id}`);
+      const warnEl = document.getElementById(`submit-warn-${id}`);
+      if (!inputEl || !warnEl) return;
+      const isFolder = hasDriveFolderUrl(inputEl.value);
+      warnEl.style.display = isFolder ? 'block' : 'none';
+      inputEl.classList.toggle('is-invalid', isFolder);
+    }
     function filterStudentTasksBySubject() {
       const c = document.getElementById('student-tasks-container'); if (!loggedInStudent) return;
       const term = getCurrentTerm(), sel = document.getElementById('student-subject-filter')?.value || '', active = getSubjectsForTerm(term).filter(s => s.status==='active').map(s => s.name);
@@ -1206,10 +1288,17 @@
         const eff = findEffectiveSubmissionForStudent(loggedInStudent, t, term), sub = eff.submission, closed = isSubmissionClosedByDueDate(t), id = escapeHtml(t.id);
         let badge = '<span class="badge bg-secondary badge-status">ยังไม่ส่งงาน</span>';
         if (sub) badge = sub.status==='ส่งงานผิด' ? '<span class="badge bg-danger badge-status">ส่งงานผิด</span>' : (sub.status==='ตรวจแล้ว' || sub.score!=='' ? '<span class="badge bg-success badge-status">ตรวจแล้ว</span>' : '<span class="badge bg-warning text-dark badge-status">ส่งแล้ว (รอตรวจ)</span>');
-        return `<div class="border rounded-3 p-3 mb-3 bg-white shadow-sm"><div class="d-flex flex-wrap justify-content-between align-items-start gap-2"><div><span class="badge bg-primary-subtle text-primary border me-1">${escapeHtml(t.subject)}</span><span class="badge bg-light text-dark border">${t.workType==='group'?'งานกลุ่ม':'งานเดี่ยว'}</span><h6 class="fw-bold mt-2 mb-1">${escapeHtml(t.title)}</h6><div class="small text-muted">กำหนดส่ง: <strong>${escapeHtml(formatDateDisplay(t.date))}</strong></div></div><div class="text-end">${badge}<div class="mt-1 small">คะแนนเต็ม: <strong>${Number(t.score||0)}</strong></div></div></div>${sub?.link ? `<div class="mt-3">${buildInlineSubmissionViewerHtml(sub.link, `st_${i}_${id}`, 720)}</div>` : ''}${closed ? '<div class="alert alert-danger py-2 small mt-3 mb-0"><i class="bi bi-lock-fill me-1"></i> เลยกำหนดส่งแล้ว</div>' : `<div class="mt-3 pt-3 border-top"><div class="input-group"><input type="text" id="submit-link-${id}" class="form-control" value="${escapeHtml(sub?.link || '')}" placeholder="วางลิงก์ Google Drive / Canva..."><button class="btn btn-primary fw-bold" onclick="submitStudentAssignment('${id}')">ส่งงาน</button></div></div>`}</div>`;
+        const folderWarn = sub?.link && hasDriveFolderUrl(sub.link) ? 'block' : 'none';
+        return `<div class="border rounded-3 p-3 mb-3 bg-white shadow-sm"><div class="d-flex flex-wrap justify-content-between align-items-start gap-2"><div><span class="badge bg-primary-subtle text-primary border me-1">${escapeHtml(t.subject)}</span><span class="badge bg-light text-dark border">${t.workType==='group'?'งานกลุ่ม':'งานเดี่ยว'}</span><h6 class="fw-bold mt-2 mb-1">${escapeHtml(t.title)}</h6><div class="small text-muted">กำหนดส่ง: <strong>${escapeHtml(formatDateDisplay(t.date))}</strong></div></div><div class="text-end">${badge}<div class="mt-1 small">คะแนนเต็ม: <strong>${Number(t.score||0)}</strong></div></div></div>${sub?.link ? `<div class="mt-3">${buildInlineSubmissionViewerHtml(sub.link, `st_${i}_${id}`, 720)}</div>` : ''}${closed ? '<div class="alert alert-danger py-2 small mt-3 mb-0"><i class="bi bi-lock-fill me-1"></i> เลยกำหนดส่งแล้ว</div>' : `<div class="mt-3 pt-3 border-top"><div class="input-group"><textarea id="submit-link-${id}" class="form-control ${folderWarn==='block'?'is-invalid':''}" rows="2" oninput="handleStudentLinkInputCheck('${id}')" placeholder="วางลิงก์ไฟล์รูปภาพจาก Google Drive (หากมีหลายรูปให้ขึ้นบรรทัดใหม่)...">${escapeHtml(sub?.link || '')}</textarea><button class="btn btn-primary fw-bold px-4" onclick="submitStudentAssignment('${id}')">ส่งงาน</button></div><div id="submit-warn-${id}" class="text-danger small fw-bold mt-1" style="display:${folderWarn};"><i class="bi bi-exclamation-triangle-fill me-1"></i> กรุณาวางลิงก์ไฟล์รูปภาพแทนลิงก์โฟลเดอร์</div></div>`}</div>`;
       }).join('');
     }
-    async function submitStudentAssignment(id) { const link = document.getElementById(`submit-link-${id}`)?.value.trim(); if (!link) { alert('กรุณาวางลิงก์ผลงาน'); return; } try { const r = await runServer('submitStudentWork', [loggedInStudent.studentCode, id, link]); alert(r.message || 'ส่งงานเรียบร้อยแล้ว'); applyLoadedDataset(await runServer('getStudentInitialData', []), false); renderStudentDashboardAfterLogin(loggedInStudent); } catch (e) { alert('ส่งงานไม่สำเร็จ: ' + e.message); } }
+    async function submitStudentAssignment(id) {
+      const inputEl = document.getElementById(`submit-link-${id}`);
+      const link = inputEl ? inputEl.value.trim() : '';
+      if (!link) { alert('กรุณาวางลิงก์ผลงาน'); inputEl?.focus(); return; }
+      if (hasDriveFolderUrl(link)) { alert('กรุณาวางลิงก์ไฟล์รูปภาพแทนลิงก์โฟลเดอร์'); handleStudentLinkInputCheck(id); inputEl?.focus(); return; }
+      try { const r = await runServer('submitStudentWork', [loggedInStudent.studentCode, id, link]); alert(r.message || 'ส่งงานเรียบร้อยแล้ว'); applyLoadedDataset(await runServer('getStudentInitialData', []), false); renderStudentDashboardAfterLogin(loggedInStudent); } catch (e) { alert('ส่งงานไม่สำเร็จ: ' + e.message); }
+    }
     function renderStudentMaterialsList() { const c = document.getElementById('student-materials-container'); if (!loggedInStudent) return; const term = getCurrentTerm(), sel = document.getElementById('student-subject-filter')?.value || '', active = getSubjectsForTerm(term).filter(s => s.status==='active').map(s => s.name); const enrolled = globalEnrollments.filter(e => normalizeTerm(e.term)===term && e.studentName===loggedInStudent.name).map(e => e.subjectName).filter(n => active.includes(n) && (!sel || n===sel)); const mats = globalMaterials.filter(m => normalizeTerm(m.term)===term && enrolled.includes(m.subjectName) && (!m.classGroup || m.classGroup==='ทุกชั้น' || m.classGroup===loggedInStudent.classGroup)); c.innerHTML = mats.length ? mats.map((m, i) => `<div class="border rounded-3 p-3 mb-3 bg-white shadow-sm"><span class="badge bg-info text-dark mb-1">${escapeHtml(m.subjectName)}</span><h6 class="fw-bold">${escapeHtml(m.title)}</h6>${m.link ? `<div class="mt-2">${buildInlineSubmissionViewerHtml(m.link, `sm_${i}`, 740)}</div>` : ''}</div>`).join('') : '<div class="alert alert-info text-center">ไม่พบใบความรู้</div>'; }
     function toggleStudentAttendanceCard() { const c = document.getElementById('student-attendance-card'); c.style.display = c.style.display==='none' ? 'block' : 'none'; if (c.style.display==='block' && loggedInStudent) loadStudentAttendanceHistory(loggedInStudent); }
     async function loadStudentAttendanceHistory(std) { try { const r = await runServer('getAttendanceData', [std.classGroup, '', '', getCurrentTerm()]); currentStudentAttendance = (r?.data || []).filter(x => normalizeCode(x.studentCode)===normalizeCode(std.studentCode)); } catch (e) { currentStudentAttendance = []; } filterStudentAttendanceBySubject(); }
