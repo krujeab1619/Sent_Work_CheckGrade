@@ -3,44 +3,71 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Work & Check Grade - ระบบบริหารจัดการภาระงานและคะแนน</title>
+  <title>Work &amp; Check Grade - โรงเรียนมัธยมเทศบาลเมืองวังน้ำเย็น</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
-      --primary-color: #0d47a1;
-      --secondary-color: #1976d2;
+      --primary-color: #0d6efd;
+      --secondary-color: #0a58ca;
       --bg-light: #f4f6f9;
     }
     body {
+      font-family: 'Sarabun', 'TH Sarabun PSK', sans-serif;
       background-color: var(--bg-light);
-      font-family: 'Sarabun', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      color: #1e293b;
+      color: #212529;
+      margin: 0;
+      padding: 0;
     }
-    .app-header {
-      background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
-      color: white;
-      padding: 1rem 0;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    .navbar-custom {
+      background: linear-gradient(135deg, #0d6efd 0%, #0043a8 100%);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
     }
     .card {
       border: none;
       border-radius: 12px;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
-      margin-bottom: 1.25rem;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+    }
+    .card-header-custom {
+      background-color: #fff;
+      border-bottom: 1px solid #eef2f7;
+      border-radius: 12px 12px 0 0 !important;
+      padding: 1rem 1.25rem;
     }
     .modal-header-custom {
-      background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
-      color: white;
+      background: linear-gradient(135deg, #0d6efd 0%, #0043a8 100%);
+      color: #fff;
+    }
+    .badge-status {
+      font-size: 0.82rem;
+      padding: 0.35em 0.65em;
+      border-radius: 6px;
+    }
+    .student-name-cell {
+      white-space: nowrap;
+    }
+    .grade-btn-cell {
+      min-width: 128px;
+      vertical-align: middle;
+    }
+    .table-report-single-line th,
+    .table-report-single-line td {
+      white-space: nowrap;
+    }
+    .cursor-pointer {
+      cursor: pointer;
     }
 
-    /* แท็บเมนูครู: บรรทัดเดียว เลื่อนแนวนอนได้ ไม่ตัดบรรทัด */
+    /* แท็บเมนูครู: บรรทัดเดียว กระชับขึ้น เลื่อนแนวนอนได้ */
     #teacher-dashboard .nav-pills {
       display: flex;
       flex-wrap: nowrap;
       overflow-x: auto;
       overflow-y: hidden;
+      gap: 4px !important;
+      padding: 6px !important;
       scrollbar-width: thin;
       -webkit-overflow-scrolling: touch;
     }
@@ -49,20 +76,16 @@
     }
     #teacher-dashboard .nav-pills .nav-link {
       white-space: nowrap;
+      padding: 6px 10px;
+      font-size: 0.875rem;
       color: #334155;
     }
-    .nav-pills .nav-link.active {
-      background-color: var(--primary-color);
-      color: #fff;
-      font-weight: 600;
+
+    /* ตรึงหัวตาราง + คอลัมภ์รหัส (col 1) และชื่อ-นามสกุล (col 2) แบบชิดกันพอดี */
+    .table-sticky-freeze {
+      border-collapse: separate;
+      border-spacing: 0;
     }
-
-    .badge-status { font-size: 0.85rem; padding: 0.45em 0.75em; border-radius: 8px; }
-    .cursor-pointer { cursor: pointer; }
-    .student-name-cell { white-space: nowrap; }
-
-    /* ตารางตรึงหัวและคอลัมภ์ (รหัส + ชื่อ-นามสกุล) */
-    .table-freeze-wrap-md { max-height: 62vh; overflow: auto; border-radius: 10px; }
     .table-sticky-freeze thead th {
       position: sticky;
       top: 0;
@@ -84,16 +107,24 @@
       background-color: #f1f5f9 !important;
     }
 
+    /* บังคับความกว้างคอลัมภ์ 1 และ 2 ให้ตรงกับค่า left ของคอลัมภ์ 2 เป๊ะ */
     .freeze-two-cols {
-      --col1-w: 90px;
+      --col1-w: 76px;
+    }
+    .freeze-two-cols thead tr th:nth-child(1):not(.no-sticky-first),
+    .freeze-two-cols tbody tr td:nth-child(1):not(.no-sticky-first) {
+      width: var(--col1-w);
+      min-width: var(--col1-w);
+      max-width: var(--col1-w);
     }
     .freeze-two-cols thead tr th:nth-child(2),
     .freeze-two-cols tbody tr td:nth-child(2) {
       position: sticky;
       left: var(--col1-w);
       z-index: 14;
+      min-width: 195px;
       background-color: #ffffff;
-      box-shadow: 2px 0 5px -2px rgba(15, 23, 42, 0.14);
+      box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.16);
     }
     .freeze-two-cols thead tr th:nth-child(2) {
       z-index: 24;
@@ -103,130 +134,151 @@
     .freeze-two-cols tbody tr:hover td:nth-child(2) {
       background-color: #f8fafc;
     }
-    .table-report-single-line th, .table-report-single-line td { white-space: nowrap; }
+    .freeze-two-cols thead tr th:nth-child(3),
+    .freeze-two-cols tbody tr td:nth-child(3) {
+      min-width: 72px;
+    }
 
-    /* กรอบพรีวิวผลงาน */
+    .table-freeze-wrap-md {
+      max-height: 460px;
+      overflow: auto;
+    }
+    .table-freeze-wrap-lg {
+      max-height: 560px;
+      overflow: auto;
+    }
+
+    /* Viewer ผลงานนักเรียน */
     .clean-work-frame-wrap {
       position: relative;
       width: 100%;
-      min-height: 480px;
-      border: 1px solid #cbd5e1;
       border-radius: 10px;
-      overflow: auto;
+      overflow: hidden;
       background: #0f172a;
+      border: 1px solid #cbd5e1;
+      min-height: 420px;
     }
-    .clean-work-frame-wrap.has-direct-img .clean-work-img {
-      display: block;
-      width: 100%;
-      height: auto;
-      object-fit: contain;
-    }
-    .clean-work-frame { width: 100%; height: 100%; border: 0; display: block; }
     .clean-work-toolbar {
       position: absolute;
       top: 10px;
       right: 10px;
-      z-index: 15;
+      z-index: 5;
       display: flex;
       gap: 6px;
     }
-
-    /* Modal ตรวจงานเต็มจอ */
-    #modalGrading .modal-content { display: flex; flex-direction: column; height: 100vh; border-radius: 0; }
-    #modalGrading .modal-header { border-radius: 0; padding: 10px 16px; flex-shrink: 0; }
-    #modalGrading .modal-body { flex: 1 1 auto; overflow-y: auto; padding: 12px 16px; display: flex; flex-direction: column; }
-    .grading-meta-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 8px; margin-bottom: 10px; border-bottom: 1px solid #e2e8f0; }
-    #gradeSubmissionContent { flex: 1 1 auto; display: flex; flex-direction: column; }
-    #modalGrading .clean-work-frame-wrap { flex: 1 1 auto; min-height: 52vh; }
-    .grading-score-dock { flex-shrink: 0; background: #f8fafc; border-top: 2px solid #cbd5e1; }
-    #modalGrading .modal-footer { flex-shrink: 0; padding: 10px 16px; background: #fff; }
-
-    /* Loading Overlay */
-    #global-loading-overlay {
-      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 9999;
-      display: none; align-items: center; justify-content: center; backdrop-filter: blur(2px);
+    .clean-work-img {
+      display: block;
+      width: 100%;
+      height: auto;
+      min-height: 100%;
     }
-    .loading-box { background: #fff; padding: 24px 32px; border-radius: 14px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
+    .clean-work-frame {
+      width: 100%;
+      height: 75vh;
+      min-height: 480px;
+      border: 0;
+      display: block;
+      background: #fff;
+    }
+
+    /* Overlay โหลดข้อมูล */
+    #global-loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(2px);
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .loading-card {
+      background: #fff;
+      padding: 1.25rem 1.75rem;
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+      text-align: center;
+      min-width: 220px;
+    }
   </style>
 </head>
 <body>
-
-  <!-- Loading Overlay -->
   <div id="global-loading-overlay">
-    <div class="loading-box">
-      <div class="spinner-border text-primary mb-2" style="width: 2.5rem; height: 2.5rem;" role="status"></div>
-      <div id="global-loading-text" class="fw-bold text-dark">กำลังประมวลผล...</div>
+    <div class="loading-card">
+      <div class="spinner-border text-primary mb-2" role="status"></div>
+      <div id="global-loading-text" class="fw-semibold text-dark">กำลังประมวลผล...</div>
     </div>
   </div>
 
-  <!-- Toast Notification -->
-  <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1080;">
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 2100;">
     <div id="app-toast" class="toast align-items-center text-bg-dark border-0" role="alert">
       <div class="d-flex">
-        <div class="toast-body fw-bold" id="app-toast-body">แจ้งเตือน</div>
+        <div id="app-toast-body" class="toast-body"></div>
         <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
       </div>
     </div>
   </div>
 
-  <!-- Header -->
-  <header class="app-header sticky-top">
-    <div class="container">
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <div class="d-flex align-items-center gap-2">
-          <i class="bi bi-mortarboard-fill fs-3"></i>
-          <div>
-            <h5 class="mb-0 fw-bold">Work & Check Grade</h5>
-            <small class="opacity-75 d-none d-sm-inline">โรงเรียนมัธยมเทศบาลเมืองวังน้ำเย็น</small>
-          </div>
+  <nav class="navbar navbar-expand-lg navbar-dark navbar-custom sticky-top">
+    <div class="container-fluid px-3 px-lg-4">
+      <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="#">
+        <i class="bi bi-mortarboard-fill fs-4"></i>
+        <div class="lh-sm">
+          <div>Work &amp; Check Grade</div>
+          <div class="small fw-normal opacity-75" style="font-size: 0.78rem;">โรงเรียนมัธยมเทศบาลเมืองวังน้ำเย็น</div>
         </div>
-        <div class="d-flex flex-wrap align-items-center gap-2">
-          <div class="input-group input-group-sm" style="width: auto;">
-            <span class="input-group-text bg-white text-primary fw-bold">ภาคเรียน</span>
-            <select id="global-term-select" class="form-select fw-bold text-primary" onchange="onGlobalTermChange()">
-              <option value="2/2569">2/2569</option>
-              <option value="1/2569">1/2569</option>
-            </select>
-          </div>
-          <div class="btn-group btn-group-sm" role="group">
-            <button type="button" id="btn-switch-student" class="btn btn-light text-primary px-3 py-2 fw-bold shadow-sm" onclick="switchRole('student')">
-              <i class="bi bi-person-badge me-1"></i> นักเรียน
-            </button>
-            <button type="button" id="btn-switch-teacher" class="btn btn-outline-light px-3 py-2 fw-bold" onclick="switchRole('teacher')">
-              <i class="bi bi-person-workspace me-1"></i> ครูผู้สอน
-            </button>
-          </div>
+      </a>
+      <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
+        <div class="d-flex align-items-center bg-white bg-opacity-15 rounded px-2 py-1">
+          <span class="text-white small me-1 fw-semibold">ภาคเรียน</span>
+          <select id="global-term-select" class="form-select form-select-sm fw-bold text-primary border-0" style="width: auto; min-width: 96px;" onchange="onGlobalTermChange()">
+            <option value="2/2569" selected>2/2569</option>
+            <option value="1/2569">1/2569</option>
+            <option value="1/2570">1/2570</option>
+            <option value="2/2570">2/2570</option>
+          </select>
+        </div>
+        <div class="btn-group" role="group">
+          <button id="btn-switch-student" type="button" class="btn btn-light text-primary px-3 py-2 fw-bold shadow-sm" onclick="switchRole('student')">
+            <i class="bi bi-person-badge me-1"></i> นักเรียน
+          </button>
+          <button id="btn-switch-teacher" type="button" class="btn btn-outline-light px-3 py-2 fw-bold" onclick="switchRole('teacher')">
+            <i class="bi bi-person-workspace me-1"></i> ครูผู้สอน
+          </button>
         </div>
       </div>
     </div>
-  </header>
+  </nav>
 
-  <main class="container py-4">
-    <!-- ==================== STUDENT SECTION ==================== -->
+  <main class="container-fluid px-3 px-lg-4 py-4">
+    <!-- ==================== ส่วนนักเรียน ==================== -->
     <section id="student-section">
-      <div class="card">
-        <div class="card-body p-4">
-          <h5 class="fw-bold text-primary mb-3">
-            <i class="bi bi-search me-2"></i>ตรวจสอบภาระงานและส่งงาน (ภาคเรียน <span id="lbl-student-active-term">2/2569</span>)
-          </h5>
+      <div class="card mb-4">
+        <div class="card-header-custom d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <h5 class="mb-0 fw-bold text-primary"><i class="bi bi-search me-2"></i>ตรวจสอบภาระงาน ใบความรู้ และผลการเรียน</h5>
+            <small class="text-muted">ภาคเรียนที่ใช้งาน: <strong id="lbl-student-active-term">2/2569</strong></small>
+          </div>
+        </div>
+        <div class="card-body">
           <div class="row g-3 align-items-end">
             <div class="col-md-4">
-              <label class="form-label fw-bold">ระดับชั้น / ห้อง</label>
+              <label class="form-label fw-semibold">ระดับชั้น / ห้อง</label>
               <select id="std-search-class" class="form-select">
                 <option value="">-- เลือกระดับชั้น / ห้อง --</option>
               </select>
             </div>
             <div class="col-md-5">
-              <label class="form-label fw-bold">เลขประจำตัวนักเรียน</label>
+              <label class="form-label fw-semibold">เลขประจำตัวนักเรียน</label>
               <div class="input-group">
-                <input type="password" id="std-search-code" class="form-control" placeholder="กรอกเลขประจำตัวนักเรียน" inputmode="numeric" onkeydown="if(event.key==='Enter') verifyAndSearchStudentTasks()">
-                <button class="btn btn-outline-secondary" type="button" onclick="toggleShowStudentCode()" title="แสดง/ซ่อนรหัส">
+                <input type="password" id="std-search-code" class="form-control" placeholder="กรอกเลขประจำตัวนักเรียน" onkeydown="if(event.key==='Enter') verifyAndSearchStudentTasks()">
+                <button class="btn btn-outline-secondary" type="button" onclick="toggleShowStudentCode()" title="แสดง/ซ่อนเลขประจำตัว">
                   <i id="icon-toggle-code" class="bi bi-eye"></i>
                 </button>
               </div>
             </div>
-            <div class="col-md-3">
-              <button type="button" class="btn btn-primary w-100 fw-bold py-2" onclick="verifyAndSearchStudentTasks()">
+            <div class="col-md-3 d-grid">
+              <button type="button" class="btn btn-primary fw-bold" onclick="verifyAndSearchStudentTasks()">
                 <i class="bi bi-box-arrow-in-right me-1"></i> เข้าดูข้อมูล
               </button>
             </div>
@@ -234,18 +286,17 @@
         </div>
       </div>
 
-      <!-- สรุปผลการเรียนนักเรียน -->
-      <div id="student-summary-score-card" class="card" style="display: none;">
-        <div class="card-body p-4">
-          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-            <div>
-              <h5 class="fw-bold text-primary mb-0" id="lbl-summary-student-name">-</h5>
-              <small class="text-muted" id="lbl-summary-student-class">-</small>
-            </div>
-            <button type="button" class="btn btn-outline-info btn-sm fw-bold" onclick="toggleStudentAttendanceCard()">
-              <i class="bi bi-calendar-check me-1"></i> ดูประวัติการเข้าเรียน
-            </button>
+      <div id="student-summary-score-card" class="card mb-4" style="display: none;">
+        <div class="card-header-custom d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <h5 class="mb-0 fw-bold text-success" id="lbl-summary-student-name">-</h5>
+            <small class="text-muted" id="lbl-summary-student-class">-</small>
           </div>
+          <button type="button" class="btn btn-outline-primary btn-sm fw-bold" onclick="toggleStudentAttendanceCard()">
+            <i class="bi bi-calendar-check me-1"></i> ประวัติการเข้าเรียน
+          </button>
+        </div>
+        <div class="card-body">
           <div class="table-responsive">
             <table class="table table-bordered table-hover align-middle mb-0">
               <thead class="table-light">
@@ -255,7 +306,7 @@
                   <th class="text-center">คะแนนที่ได้</th>
                   <th class="text-center">คะแนนเต็ม</th>
                   <th class="text-center">ร้อยละ</th>
-                  <th class="text-center">เกรดเฉลี่ยเบื้องต้น</th>
+                  <th class="text-center">เกรดคาดการณ์</th>
                 </tr>
               </thead>
               <tbody id="tbl-student-score-summary"></tbody>
@@ -264,129 +315,141 @@
         </div>
       </div>
 
-      <!-- ประวัติเวลาเรียนของนักเรียน -->
-      <div id="student-attendance-card" class="card" style="display: none;">
-        <div class="card-body p-4">
-          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-            <h6 class="fw-bold text-primary mb-0"><i class="bi bi-calendar2-week me-1"></i> สถิติเวลาเรียนรายบุคคล</h6>
-            <span id="student-att-percent-badge" class="badge bg-success fs-6">เวลาเรียน: 100.0%</span>
-          </div>
+      <div id="student-attendance-card" class="card mb-4" style="display: none;">
+        <div class="card-header-custom d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <h5 class="mb-0 fw-bold text-primary"><i class="bi bi-calendar-check me-2"></i>สรุปและประวัติการเข้าเรียน</h5>
+          <span id="student-att-percent-badge" class="badge bg-success fs-6">เวลาเรียน: 0.0%</span>
+        </div>
+        <div class="card-body">
           <div class="row g-2 mb-3">
             <div class="col-md-6">
-              <select id="student-att-subject-filter" class="form-select form-select-sm" onchange="filterStudentAttendanceBySubject()">
+              <select id="student-att-subject-filter" class="form-select" onchange="filterStudentAttendanceBySubject()">
                 <option value="">-- แสดงวิชาที่ลงทะเบียน (active) ทั้งหมด --</option>
               </select>
             </div>
-            <div class="col-md-6 d-flex flex-wrap gap-2 align-items-center justify-content-md-end small fw-bold">
-              <span class="text-success">มา: <span id="stat-att-present">0</span></span>
-              <span class="text-warning">สาย: <span id="stat-att-late">0</span></span>
-              <span class="text-info">ลา: <span id="stat-att-leave">0</span></span>
-              <span class="text-danger">ขาด: <span id="stat-att-absent">0</span></span>
-            </div>
           </div>
-          <div class="table-responsive" style="max-height: 260px; overflow-y: auto;">
-            <table class="table table-sm table-bordered align-middle mb-0">
-              <thead class="table-light"><tr><th>วันที่</th><th>รายวิชา</th><th class="text-center">สถานะ</th></tr></thead>
+          <div class="row g-2 text-center mb-3">
+            <div class="col-3"><div class="p-2 rounded bg-success-subtle text-success fw-bold">มา: <span id="stat-att-present">0</span></div></div>
+            <div class="col-3"><div class="p-2 rounded bg-warning-subtle text-warning-emphasis fw-bold">สาย: <span id="stat-att-late">0</span></div></div>
+            <div class="col-3"><div class="p-2 rounded bg-info-subtle text-info-emphasis fw-bold">ลา: <span id="stat-att-leave">0</span></div></div>
+            <div class="col-3"><div class="p-2 rounded bg-danger-subtle text-danger fw-bold">ขาด: <span id="stat-att-absent">0</span></div></div>
+          </div>
+          <div class="table-responsive table-freeze-wrap-md">
+            <table class="table table-bordered table-sm align-middle table-sticky-freeze mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>วันที่</th>
+                  <th>รายวิชา</th>
+                  <th class="text-center">สถานะ</th>
+                </tr>
+              </thead>
               <tbody id="tbl-student-attendance-history"></tbody>
             </table>
           </div>
         </div>
       </div>
 
-      <!-- แถบเลือกภาระงาน / ใบความรู้ -->
       <div class="card">
-        <div class="card-body p-4">
-          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-            <div class="btn-group" role="group">
-              <button type="button" id="btn-std-tab-tasks" class="btn btn-outline-primary active fw-bold" onclick="switchStudentSubTab('tasks')">
-                <i class="bi bi-list-check me-1"></i> ภาระงาน
-              </button>
-              <button type="button" id="btn-std-tab-materials" class="btn btn-outline-primary fw-bold" onclick="switchStudentSubTab('materials')">
-                <i class="bi bi-book me-1"></i> ใบความรู้
-              </button>
-            </div>
-            <select id="student-subject-filter" class="form-select" style="max-width: 340px;" onchange="filterStudentTasksBySubject(); renderStudentMaterialsList();">
-              <option value="">-- แสดงวิชาที่ลงทะเบียน (active) ทั้งหมด --</option>
-            </select>
+        <div class="card-header-custom d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div class="btn-group" role="group">
+            <button id="btn-std-tab-tasks" type="button" class="btn btn-outline-primary active fw-bold" onclick="switchStudentSubTab('tasks')">
+              <i class="bi bi-list-task me-1"></i> ภาระงานและการส่งงาน
+            </button>
+            <button id="btn-std-tab-materials" type="button" class="btn btn-outline-primary fw-bold" onclick="switchStudentSubTab('materials')">
+              <i class="bi bi-journal-bookmark me-1"></i> ใบความรู้
+            </button>
           </div>
+          <select id="student-subject-filter" class="form-select" style="max-width: 320px;" onchange="filterStudentTasksBySubject(); renderStudentMaterialsList();">
+            <option value="">-- แสดงวิชาที่ลงทะเบียน (active) ทั้งหมด --</option>
+          </select>
+        </div>
+        <div class="card-body">
           <div id="student-tasks-container">
             <div class="text-center text-muted py-4">กรุณาเลือกระดับชั้นและกรอกเลขประจำตัวนักเรียนเพื่อดูภาระงาน</div>
           </div>
-          <div id="student-materials-container" style="display: none;"></div>
+          <div id="student-materials-container" style="display: none;">
+            <div class="text-center text-muted py-4">กรุณาเลือกระดับชั้นและกรอกเลขประจำตัวนักเรียนเพื่อดูใบความรู้</div>
+          </div>
         </div>
       </div>
     </section>
-    <!-- ==================== TEACHER SECTION ==================== -->
+    <!-- ==================== ส่วนครูผู้สอน ==================== -->
     <section id="teacher-section" style="display: none;">
-      <!-- Teacher Login -->
-      <div id="teacher-login" class="card mx-auto" style="max-width: 440px;">
-        <div class="card-body p-4">
-          <h5 class="fw-bold text-primary text-center mb-3"><i class="bi bi-shield-lock me-2"></i>เข้าสู่ระบบครูผู้สอน</h5>
+      <div id="teacher-login" class="card mx-auto" style="max-width: 460px;">
+        <div class="card-header-custom text-center">
+          <h5 class="mb-0 fw-bold text-primary"><i class="bi bi-shield-lock me-2"></i>เข้าสู่ระบบครูผู้สอน</h5>
+        </div>
+        <div class="card-body">
           <div class="mb-3">
-            <label class="form-label fw-bold">อีเมลครูผู้สอน</label>
-            <input type="email" id="teacher-email" class="form-control" placeholder="teacher@example.com">
+            <label class="form-label fw-semibold">อีเมลครูผู้สอน</label>
+            <input type="email" id="teacher-email" class="form-control" placeholder="krujeab1619@gmail.com">
           </div>
           <div class="mb-3">
-            <label class="form-label fw-bold">รหัสผ่าน</label>
+            <label class="form-label fw-semibold">รหัสผ่าน</label>
             <input type="password" id="teacher-pass" class="form-control" placeholder="••••••••" onkeydown="if(event.key==='Enter') loginTeacher()">
           </div>
-          <button type="button" id="btn-login-teacher" class="btn btn-primary w-100 fw-bold py-2" onclick="loginTeacher()">
+          <button id="btn-login-teacher" type="button" class="btn btn-primary w-100 fw-bold" onclick="loginTeacher()">
             <i class="bi bi-box-arrow-in-right me-1"></i> เข้าสู่ระบบ
           </button>
         </div>
       </div>
 
-      <!-- Teacher Dashboard -->
       <div id="teacher-dashboard" style="display: none;">
         <div class="card mb-3">
           <div class="card-body py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div class="d-flex flex-wrap align-items-center gap-2">
-              <span class="badge bg-primary">ภาคเรียนปัจจุบัน: <span id="lbl-teacher-active-term">2/2569</span></span>
-              <span class="small text-muted"><i class="bi bi-person-circle me-1"></i><span id="lbl-teacher-email">-</span></span>
-              <div class="input-group input-group-sm" style="width: 190px;">
-                <input type="text" id="new-term-input" class="form-control" placeholder="เพิ่มภาค เช่น 1/2570">
+              <span class="badge bg-primary fs-6">ภาคเรียนปัจจุบัน: <span id="lbl-teacher-active-term">2/2569</span></span>
+              <span class="small text-muted"><i class="bi bi-person-check me-1"></i><span id="lbl-teacher-email">-</span></span>
+              <div class="input-group input-group-sm" style="width: auto;">
+                <input type="text" id="new-term-input" class="form-control" placeholder="เพิ่มภาค เช่น 1/2570" style="width: 135px;">
                 <button class="btn btn-outline-primary" type="button" onclick="addCustomTerm()">เพิ่ม</button>
               </div>
             </div>
             <div class="d-flex gap-2">
-              <button class="btn btn-outline-primary btn-sm fw-bold" onclick="refreshAllTeacherData()"><i class="bi bi-arrow-clockwise me-1"></i> รีเฟรช</button>
-              <button class="btn btn-outline-danger btn-sm fw-bold" onclick="logoutTeacher()"><i class="bi bi-box-arrow-right me-1"></i> ออกจากระบบ</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="refreshAllTeacherData()">
+                <i class="bi bi-arrow-clockwise me-1"></i> รีเฟรช
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-danger" onclick="logoutTeacher()">
+                <i class="bi bi-box-arrow-right me-1"></i> ออกจากระบบ
+              </button>
             </div>
           </div>
         </div>
 
-        <!-- Navigation Pills (บรรทัดเดียว เลื่อนแนวนอนได้) -->
-        <ul class="nav nav-pills gap-1 mb-3 bg-white p-2 rounded-3 shadow-sm">
-          <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tab-subjects" onclick="renderSubjects()">1. รายวิชา</button></li>
-          <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-students" onclick="renderStudents()">2. นักเรียน</button></li>
-          <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-enrollments" onclick="renderEnrollmentsTable()">3. ลงทะเบียน</button></li>
-          <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-materials" onclick="renderMaterialsTeacher()">4. ใบความรู้</button></li>
-          <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-assignments" onclick="renderAssignments()">5. ภาระงาน</button></li>
-          <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-grading" onclick="loadGradeSubjectsAndTable()">6. ตรวจงาน</button></li>
-          <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-attendance" onclick="renderAttendancePage()">7. เช็กชื่อ</button></li>
-          <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-reports" onclick="renderReports()">8. ตัดเกรด</button></li>
-          <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-backup" onclick="renderBackupTabSummary()">9. สำรองข้อมูล</button></li>
+        <ul class="nav nav-pills bg-white rounded shadow-sm mb-3" role="tablist">
+          <li class="nav-item"><button class="nav-link active fw-bold" data-bs-toggle="pill" data-bs-target="#tab-subjects" type="button" onclick="renderSubjects()">1. รายวิชา</button></li>
+          <li class="nav-item"><button class="nav-link fw-bold" data-bs-toggle="pill" data-bs-target="#tab-students" type="button" onclick="renderStudents()">2. นักเรียน</button></li>
+          <li class="nav-item"><button class="nav-link fw-bold" data-bs-toggle="pill" data-bs-target="#tab-enrollments" type="button" onclick="renderEnrollmentsTable()">3. ลงทะเบียน</button></li>
+          <li class="nav-item"><button class="nav-link fw-bold" data-bs-toggle="pill" data-bs-target="#tab-materials" type="button" onclick="renderMaterialsTeacher()">4. ใบความรู้</button></li>
+          <li class="nav-item"><button class="nav-link fw-bold" data-bs-toggle="pill" data-bs-target="#tab-assignments" type="button" onclick="renderAssignments()">5. ภาระงาน</button></li>
+          <li class="nav-item"><button class="nav-link fw-bold" data-bs-toggle="pill" data-bs-target="#tab-grading" type="button" onclick="loadGradeSubjectsAndTable()">6. ตรวจงาน</button></li>
+          <li class="nav-item"><button class="nav-link fw-bold" data-bs-toggle="pill" data-bs-target="#tab-attendance" type="button" onclick="renderAttendancePage()">7. เช็กชื่อ</button></li>
+          <li class="nav-item"><button class="nav-link fw-bold" data-bs-toggle="pill" data-bs-target="#tab-reports" type="button" onclick="populateSubjectFilterDropdowns(); populateClassFilterDropdowns(); renderReports();">8. ตัดเกรด</button></li>
+          <li class="nav-item"><button class="nav-link fw-bold" data-bs-toggle="pill" data-bs-target="#tab-backup" type="button" onclick="renderBackupTabSummary()">9. สำรองข้อมูล</button></li>
         </ul>
 
         <div class="tab-content">
-          <!-- 1. Subjects -->
+          <!-- 1. รายวิชา -->
           <div class="tab-pane fade show active" id="tab-subjects">
-            <div class="card border-0 shadow-sm">
+            <div class="card">
+              <div class="card-header-custom d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h5 class="mb-0 fw-bold text-primary">จัดการรายวิชา</h5>
+                <button class="btn btn-primary btn-sm fw-bold" onclick="openSubjectModal()"><i class="bi bi-plus-lg me-1"></i> เพิ่มรายวิชา</button>
+              </div>
               <div class="card-body">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                  <div class="d-flex flex-wrap gap-2">
-                    <input type="text" id="flt-sbj-search" class="form-control form-control-sm" placeholder="ค้นหารายวิชา..." oninput="renderSubjects()">
-                    <select id="flt-sbj-status" class="form-select form-select-sm" style="width: auto;" onchange="renderSubjects()">
-                      <option value="">-- ทุกสถานะ --</option>
+                <div class="row g-2 mb-3">
+                  <div class="col-md-6"><input type="text" id="flt-sbj-search" class="form-control" placeholder="ค้นหารายวิชา..." oninput="renderSubjects()"></div>
+                  <div class="col-md-3">
+                    <select id="flt-sbj-status" class="form-select" onchange="renderSubjects()">
+                      <option value="">ทุกสถานะ</option>
                       <option value="active">active</option>
                       <option value="inactive">inactive</option>
                     </select>
                   </div>
-                  <button class="btn btn-primary btn-sm fw-bold" onclick="openSubjectModal()"><i class="bi bi-plus-lg me-1"></i> เพิ่มรายวิชา</button>
                 </div>
                 <div class="table-responsive table-freeze-wrap-md">
                   <table class="table table-hover align-middle table-sticky-freeze mb-0">
-                    <thead><tr><th>ชื่อรายวิชา</th><th class="text-center">ภาคเรียน</th><th class="text-center">จำนวนรับ</th><th class="text-center">สถานะ</th><th class="text-center">จัดการ</th></tr></thead>
+                    <thead><tr><th>ชื่อรายวิชา</th><th class="text-center">ภาคเรียน</th><th class="text-center">รับสูงสุด</th><th class="text-center">สถานะ</th><th class="text-center">จัดการ</th></tr></thead>
                     <tbody id="tbl-subjects"></tbody>
                   </table>
                 </div>
@@ -394,20 +457,21 @@
             </div>
           </div>
 
-          <!-- 2. Students -->
+          <!-- 2. นักเรียน -->
           <div class="tab-pane fade" id="tab-students">
-            <div class="card border-0 shadow-sm">
+            <div class="card">
+              <div class="card-header-custom d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h5 class="mb-0 fw-bold text-primary">จัดการข้อมูลนักเรียน</h5>
+                <button class="btn btn-primary btn-sm fw-bold" onclick="openStudentModal()"><i class="bi bi-plus-lg me-1"></i> เพิ่ม / นำเข้านักเรียน</button>
+              </div>
               <div class="card-body">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                  <div class="d-flex flex-wrap gap-2">
-                    <select id="flt-std-class" class="form-select form-select-sm" style="width: auto;" onchange="renderStudents()"></select>
-                    <input type="text" id="flt-std-search" class="form-control form-control-sm" placeholder="ค้นหารหัส / ชื่อ..." oninput="renderStudents()">
-                  </div>
-                  <button class="btn btn-primary btn-sm fw-bold" onclick="openStudentModal()"><i class="bi bi-plus-lg me-1"></i> เพิ่ม / นำเข้านักเรียน</button>
+                <div class="row g-2 mb-3">
+                  <div class="col-md-4"><select id="flt-std-class" class="form-select" onchange="renderStudents()"><option value="">-- ทุกชั้นเรียน / ห้อง --</option></select></div>
+                  <div class="col-md-8"><input type="text" id="flt-std-search" class="form-control" placeholder="ค้นหารหัสหรือชื่อนักเรียน..." oninput="renderStudents()"></div>
                 </div>
                 <div class="table-responsive table-freeze-wrap-md">
-                  <table class="table table-hover align-middle table-sticky-freeze freeze-two-cols mb-0" style="--col1-w: 95px;">
-                    <thead><tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>เพศ</th><th>ชั้น / ห้อง</th><th>กลุ่ม / ภาคเรียน</th><th class="text-center">จัดการ</th></tr></thead>
+                  <table class="table table-hover align-middle table-sticky-freeze freeze-two-cols mb-0" style="--col1-w: 76px;">
+                    <thead><tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>เพศ</th><th>ชั้น</th><th>กลุ่ม/ภาค</th><th class="text-center">จัดการ</th></tr></thead>
                     <tbody id="tbl-students"></tbody>
                   </table>
                 </div>
@@ -415,55 +479,58 @@
             </div>
           </div>
 
-          <!-- 3. Enrollments -->
+          <!-- 3. ลงทะเบียน -->
           <div class="tab-pane fade" id="tab-enrollments">
-            <div class="card border-0 shadow-sm">
+            <div class="card">
+              <div class="card-header-custom d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h5 class="mb-0 fw-bold text-primary">การลงทะเบียนเรียน</h5>
+                <button class="btn btn-primary btn-sm fw-bold" onclick="openAddEnrollmentModal()"><i class="bi bi-person-plus me-1"></i> ลงทะเบียนแบบกลุ่ม</button>
+              </div>
               <div class="card-body">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                  <div class="d-flex flex-wrap gap-2">
-                    <select id="flt-enr-class" class="form-select form-select-sm" style="width: auto;" onchange="renderEnrollmentsTable()"></select>
-                    <select id="flt-enr-subject" class="form-select form-select-sm" style="width: auto;" onchange="renderEnrollmentsTable()"></select>
-                    <input type="text" id="search-enr-text" class="form-control form-control-sm" placeholder="ค้นหาชื่อ / รหัส / กลุ่ม..." oninput="renderEnrollmentsTable()">
-                  </div>
-                  <button class="btn btn-primary btn-sm fw-bold" onclick="openAddEnrollmentModal()"><i class="bi bi-person-plus me-1"></i> ลงทะเบียนแบบกลุ่ม</button>
+                <div class="row g-2 mb-3">
+                  <div class="col-md-3"><select id="flt-enr-class" class="form-select" onchange="renderEnrollmentsTable()"><option value="">-- ทุกชั้นเรียน / ห้อง --</option></select></div>
+                  <div class="col-md-4"><select id="flt-enr-subject" class="form-select" onchange="renderEnrollmentsTable()"><option value="">-- ทุกวิชา --</option></select></div>
+                  <div class="col-md-5"><input type="text" id="search-enr-text" class="form-control" placeholder="ค้นหารหัส / ชื่อ / กลุ่มเรียน..." oninput="renderEnrollmentsTable()"></div>
                 </div>
                 <div id="container-enrollments"></div>
               </div>
             </div>
           </div>
 
-          <!-- 4. Materials -->
+          <!-- 4. ใบความรู้ -->
           <div class="tab-pane fade" id="tab-materials">
-            <div class="card border-0 shadow-sm">
+            <div class="card">
+              <div class="card-header-custom d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h5 class="mb-0 fw-bold text-primary">จัดการใบความรู้</h5>
+                <button class="btn btn-primary btn-sm fw-bold" onclick="openMaterialModal()"><i class="bi bi-plus-lg me-1"></i> เพิ่มใบความรู้</button>
+              </div>
               <div class="card-body">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                  <div class="d-flex flex-wrap gap-2">
-                    <select id="flt-mat-subject" class="form-select form-select-sm" style="width: auto;" onchange="drawTeacherMaterialsGrouped()"></select>
-                    <select id="flt-mat-class" class="form-select form-select-sm" style="width: auto;" onchange="drawTeacherMaterialsGrouped()"></select>
-                    <input type="text" id="flt-mat-search" class="form-control form-control-sm" placeholder="ค้นหาใบความรู้..." oninput="drawTeacherMaterialsGrouped()">
-                  </div>
-                  <button class="btn btn-primary btn-sm fw-bold" onclick="openMaterialModal()"><i class="bi bi-plus-lg me-1"></i> เพิ่มใบความรู้</button>
+                <div class="row g-2 mb-3">
+                  <div class="col-md-4"><select id="flt-mat-subject" class="form-select" onchange="drawTeacherMaterialsGrouped()"><option value="ALL">-- แสดงทุกรายวิชา --</option></select></div>
+                  <div class="col-md-3"><select id="flt-mat-class" class="form-select" onchange="drawTeacherMaterialsGrouped()"><option value="">-- ทุกชั้นเรียน / ห้อง --</option></select></div>
+                  <div class="col-md-5"><input type="text" id="flt-mat-search" class="form-control" placeholder="ค้นหาหัวข้อใบความรู้..." oninput="drawTeacherMaterialsGrouped()"></div>
                 </div>
                 <div id="container-teacher-materials"></div>
               </div>
             </div>
           </div>
 
-          <!-- 5. Assignments -->
+          <!-- 5. ภาระงาน -->
           <div class="tab-pane fade" id="tab-assignments">
-            <div class="card border-0 shadow-sm">
+            <div class="card">
+              <div class="card-header-custom d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h5 class="mb-0 fw-bold text-primary">จัดการภาระงาน</h5>
+                <button class="btn btn-primary btn-sm fw-bold" onclick="openAssignModal()"><i class="bi bi-plus-lg me-1"></i> เพิ่มภาระงาน</button>
+              </div>
               <div class="card-body">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                  <div class="d-flex flex-wrap gap-2">
-                    <select id="flt-asn-class" class="form-select form-select-sm" style="width: auto;" onchange="renderAssignments()"></select>
-                    <select id="flt-asn-subject" class="form-select form-select-sm" style="width: auto;" onchange="renderAssignments()"></select>
-                    <input type="text" id="flt-asn-search" class="form-control form-control-sm" placeholder="ค้นหาภาระงาน..." oninput="renderAssignments()">
-                  </div>
-                  <button class="btn btn-primary btn-sm fw-bold" onclick="openAssignModal()"><i class="bi bi-plus-lg me-1"></i> เพิ่มภาระงาน</button>
+                <div class="row g-2 mb-3">
+                  <div class="col-md-3"><select id="flt-asn-class" class="form-select" onchange="renderAssignments()"><option value="">-- ทุกชั้นเรียน / ห้อง --</option></select></div>
+                  <div class="col-md-4"><select id="flt-asn-subject" class="form-select" onchange="renderAssignments()"><option value="">-- ทุกวิชา --</option></select></div>
+                  <div class="col-md-5"><input type="text" id="flt-asn-search" class="form-control" placeholder="ค้นหาชื่องาน..." oninput="renderAssignments()"></div>
                 </div>
                 <div class="table-responsive table-freeze-wrap-md">
                   <table class="table table-hover align-middle table-sticky-freeze mb-0">
-                    <thead><tr><th>หัวข้องาน</th><th>รายวิชา</th><th>ชั้น</th><th class="text-center">รูปแบบ</th><th class="text-center">คะแนน</th><th>กำหนดส่ง</th><th class="text-center">จัดการ</th></tr></thead>
+                    <thead><tr><th>ภาระงาน</th><th>รายวิชา</th><th>ชั้น</th><th class="text-center">ประเภท</th><th class="text-center">คะแนนเต็ม</th><th>กำหนดส่ง</th><th class="text-center">จัดการ</th></tr></thead>
                     <tbody id="tbl-assignments"></tbody>
                   </table>
                 </div>
@@ -471,23 +538,24 @@
             </div>
           </div>
 
-          <!-- 6. Grading -->
+          <!-- 6. ตรวจงาน -->
           <div class="tab-pane fade" id="tab-grading">
-            <div class="card border-0 shadow-sm">
-              <div class="card-body">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                  <div class="d-flex flex-wrap gap-2">
-                    <select id="flt-grade-class" class="form-select form-select-sm" style="width: auto;" onchange="loadGradeSubjectsAndTable()"></select>
-                    <select id="flt-grade-subject" class="form-select form-select-sm" style="width: auto;" onchange="renderGradingTable()"></select>
-                    <input type="text" id="flt-grade-search" class="form-control form-control-sm" placeholder="ค้นหารหัส / ชื่อ / กลุ่ม..." oninput="renderGradingTable()">
-                  </div>
-                  <div class="d-flex gap-2">
-                    <button class="btn btn-outline-primary btn-sm fw-bold" onclick="loadAndRenderGradingTable()"><i class="bi bi-arrow-clockwise me-1"></i> รีเฟรช</button>
-                    <button class="btn btn-success btn-sm fw-bold" onclick="exportGradingToExcel()"><i class="bi bi-file-earmark-excel me-1"></i> ส่งออก Excel</button>
-                  </div>
+            <div class="card">
+              <div class="card-header-custom d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h5 class="mb-0 fw-bold text-primary">ตรวจงานและให้คะแนน</h5>
+                <div class="d-flex gap-2">
+                  <button class="btn btn-outline-primary btn-sm fw-bold" onclick="loadAndRenderGradingTable()"><i class="bi bi-arrow-clockwise me-1"></i> รีเฟรช</button>
+                  <button class="btn btn-success btn-sm fw-bold" onclick="exportGradingToExcel()"><i class="bi bi-file-earmark-excel me-1"></i> ส่งออก Excel</button>
                 </div>
-                <div class="table-responsive table-freeze-wrap-md">
-                  <table class="table table-bordered table-hover align-middle table-sticky-freeze freeze-two-cols mb-0" style="--col1-w: 90px;">
+              </div>
+              <div class="card-body">
+                <div class="row g-2 mb-3">
+                  <div class="col-md-3"><select id="flt-grade-class" class="form-select" onchange="loadGradeSubjectsAndTable()"><option value="">-- เลือกระดับชั้น / ห้อง --</option></select></div>
+                  <div class="col-md-4"><select id="flt-grade-subject" class="form-select" onchange="renderGradingTable()"><option value="">-- เลือกวิชาเพื่อตรวจงาน --</option></select></div>
+                  <div class="col-md-5"><input type="text" id="flt-grade-search" class="form-control" placeholder="ค้นหารหัส / ชื่อ / กลุ่ม..." oninput="renderGradingTable()"></div>
+                </div>
+                <div class="table-responsive table-freeze-wrap-lg">
+                  <table class="table table-bordered table-hover align-middle table-sticky-freeze freeze-two-cols mb-0" style="--col1-w: 76px;">
                     <thead id="tbl-grading-header"></thead>
                     <tbody id="tbl-grading-body"></tbody>
                   </table>
@@ -496,22 +564,25 @@
             </div>
           </div>
 
-          <!-- 7. Attendance -->
+          <!-- 7. เช็กชื่อ -->
           <div class="tab-pane fade" id="tab-attendance">
-            <div class="card border-0 shadow-sm mb-3">
+            <div class="card mb-4">
+              <div class="card-header-custom d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h5 class="mb-0 fw-bold text-primary">เช็กชื่อการเข้าเรียน</h5>
+                <div class="d-flex flex-wrap gap-2">
+                  <button class="btn btn-outline-success btn-sm fw-bold" onclick="markAllPresent()">มาทั้งหมด</button>
+                  <button class="btn btn-primary btn-sm fw-bold" onclick="saveAttendance()"><i class="bi bi-save me-1"></i> บันทึกเช็กชื่อ</button>
+                  <button class="btn btn-outline-danger btn-sm fw-bold" onclick="deleteCurrentAttendance()"><i class="bi bi-trash me-1"></i> ลบเช็กชื่อวันนี้</button>
+                </div>
+              </div>
               <div class="card-body">
-                <div class="row g-2 align-items-end mb-3">
-                  <div class="col-md-3"><label class="form-label fw-bold small">ระดับชั้น / ห้อง</label><select id="att-class" class="form-select form-select-sm" onchange="loadAttendanceList()"></select></div>
-                  <div class="col-md-3"><label class="form-label fw-bold small">รายวิชา</label><select id="att-subject" class="form-select form-select-sm" onchange="loadAttendanceList()"></select></div>
-                  <div class="col-md-2"><label class="form-label fw-bold small">วันที่</label><input type="date" id="att-date" class="form-control form-select-sm" onchange="loadAttendanceList()"></div>
-                  <div class="col-md-4 d-flex flex-wrap gap-1">
-                    <button class="btn btn-sm btn-outline-success fw-bold" onclick="markAllPresent()">มาทั้งหมด</button>
-                    <button class="btn btn-sm btn-primary fw-bold" onclick="saveAttendance()">บันทึก</button>
-                    <button class="btn btn-sm btn-outline-danger" onclick="deleteCurrentAttendance()">ลบวันนี้</button>
-                  </div>
+                <div class="row g-2 mb-3">
+                  <div class="col-md-3"><select id="att-class" class="form-select" onchange="loadAttendanceList()"><option value="">-- เลือกระดับชั้น --</option></select></div>
+                  <div class="col-md-5"><select id="att-subject" class="form-select" onchange="loadAttendanceList()"><option value="">-- เลือกรายวิชา --</option></select></div>
+                  <div class="col-md-4"><input type="date" id="att-date" class="form-control" onchange="loadAttendanceList()"></div>
                 </div>
                 <div class="table-responsive table-freeze-wrap-md">
-                  <table class="table table-hover align-middle table-sticky-freeze freeze-two-cols mb-0" style="--col1-w: 95px;">
+                  <table class="table table-bordered table-hover align-middle table-sticky-freeze freeze-two-cols mb-0" style="--col1-w: 76px;">
                     <thead><tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th class="text-center">สถานะ</th></tr></thead>
                     <tbody id="tbl-attendance-body"></tbody>
                   </table>
@@ -519,19 +590,18 @@
               </div>
             </div>
 
-            <div class="card border-0 shadow-sm">
-              <div class="card-body">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                  <h6 class="fw-bold text-primary mb-0">สรุปเวลาเรียน: <span id="lbl-att-summary-subject">-</span></h6>
-                  <button class="btn btn-success btn-sm fw-bold" onclick="exportAttendanceSummaryToExcel()"><i class="bi bi-file-earmark-excel me-1"></i> ส่งออกสรุป</button>
+            <div class="card">
+              <div class="card-header-custom d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                  <h5 class="mb-0 fw-bold text-success">สรุปเวลาเรียนรายบุคคล</h5>
+                  <small class="text-muted">วิชา: <strong id="lbl-att-summary-subject">-</strong></small>
                 </div>
+                <button class="btn btn-success btn-sm fw-bold" onclick="exportAttendanceSummaryToExcel()"><i class="bi bi-file-earmark-excel me-1"></i> ส่งออกสรุป Excel</button>
+              </div>
+              <div class="card-body">
                 <div class="table-responsive table-freeze-wrap-md">
-                  <table class="table table-bordered table-hover align-middle table-sticky-freeze freeze-two-cols mb-0" style="--col1-w: 85px;">
-                    <thead>
-                      <tr>
-                        <th class="text-center">รหัส</th><th>ชื่อ-นามสกุล</th><th class="text-center">มา</th><th class="text-center">สาย</th><th class="text-center">ลา</th><th class="text-center">ขาด</th><th class="text-center">รวม</th><th class="text-center">ร้อยละ</th><th class="text-center">สิทธิ์สอบ</th><th class="text-center">ประวัติ</th>
-                      </tr>
-                    </thead>
+                  <table class="table table-bordered table-hover align-middle table-sticky-freeze freeze-two-cols mb-0" style="--col1-w: 76px;">
+                    <thead><tr><th class="text-center">รหัส</th><th>ชื่อ-นามสกุล</th><th class="text-center">มา</th><th class="text-center">สาย</th><th class="text-center">ลา</th><th class="text-center">ขาด</th><th class="text-center">รวม</th><th class="text-center">%</th><th class="text-center">สิทธิ์สอบ</th><th class="text-center">ประวัติ</th></tr></thead>
                     <tbody id="tbl-teacher-att-summary-body"></tbody>
                   </table>
                 </div>
@@ -539,68 +609,70 @@
             </div>
           </div>
 
-          <!-- 8. Reports -->
+          <!-- 8. ตัดเกรด -->
           <div class="tab-pane fade" id="tab-reports">
-            <div class="card border-0 shadow-sm">
+            <div class="card">
+              <div class="card-header-custom d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h5 class="mb-0 fw-bold text-primary">รายงานผลคะแนนและตัดเกรด</h5>
+                <button class="btn btn-success btn-sm fw-bold" onclick="exportToExcel()"><i class="bi bi-file-earmark-excel me-1"></i> ส่งออก Excel</button>
+              </div>
               <div class="card-body">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                  <div class="d-flex flex-wrap gap-2">
-                    <select id="flt-rpt-class" class="form-select form-select-sm" style="width: auto;" onchange="renderReports()"></select>
-                    <select id="flt-rpt-subject" class="form-select form-select-sm" style="width: auto;" onchange="renderReports()"></select>
-                    <input type="text" id="flt-rpt-search" class="form-control form-control-sm" placeholder="ค้นหารหัส / ชื่อ..." oninput="renderReports()">
-                  </div>
-                  <button class="btn btn-success btn-sm fw-bold" onclick="exportToExcel()"><i class="bi bi-file-earmark-excel me-1"></i> ส่งออก Excel</button>
+                <div class="row g-2 mb-3">
+                  <div class="col-md-3"><select id="flt-rpt-class" class="form-select" onchange="renderReports()"><option value="">-- ทุกชั้นเรียน / ห้อง --</option></select></div>
+                  <div class="col-md-4"><select id="flt-rpt-subject" class="form-select" onchange="renderReports()"><option value="">-- เลือกวิชาเพื่อตัดเกรด --</option></select></div>
+                  <div class="col-md-5"><input type="text" id="flt-rpt-search" class="form-control" placeholder="ค้นหารหัสหรือชื่อ..." oninput="renderReports()"></div>
                 </div>
-                <div id="container-reports-table" class="table-responsive table-freeze-wrap-md"></div>
+                <div id="container-reports-table" class="table-responsive table-freeze-wrap-lg"></div>
               </div>
             </div>
           </div>
 
-          <!-- 9. Backup & Restore -->
+          <!-- 9. สำรองข้อมูล -->
           <div class="tab-pane fade" id="tab-backup">
-            <div class="row g-3">
+            <div class="row g-4">
               <div class="col-md-6">
-                <div class="card border-0 shadow-sm h-100">
+                <div class="card h-100">
+                  <div class="card-header-custom"><h5 class="mb-0 fw-bold text-primary"><i class="bi bi-download me-2"></i>สำรองข้อมูล (Export JSON)</h5></div>
                   <div class="card-body">
-                    <h6 class="fw-bold text-primary mb-3"><i class="bi bi-cloud-download me-1"></i> สำรองฐานข้อมูล (JSON)</h6>
                     <div class="mb-3">
-                      <label class="form-label small fw-bold">ขอบเขตข้อมูล</label>
-                      <select id="backup-scope-select" class="form-select form-select-sm" onchange="renderBackupTabSummary()">
-                        <option value="ALL">ทั้งหมด (ทุกภาคเรียน)</option>
-                        <option value="CURRENT_TERM">เฉพาะภาคเรียนปัจจุบัน</option>
+                      <label class="form-label fw-semibold">ขอบเขตข้อมูล</label>
+                      <select id="backup-scope-select" class="form-select" onchange="renderBackupTabSummary()">
+                        <option value="ALL">ทั้งหมดทุกภาคเรียน</option>
+                        <option value="CURRENT_TERM">เฉพาะภาคเรียนที่เลือกปัจจุบัน</option>
                       </select>
                     </div>
-                    <div id="backup-current-stats" class="small mb-3"></div>
-                    <button id="btn-export-db-json" class="btn btn-primary fw-bold w-100" onclick="exportDatabaseBackupJson()">ดาวน์โหลดไฟล์สำรอง</button>
+                    <div id="backup-current-stats" class="mb-3"></div>
+                    <button type="button" class="btn btn-primary fw-bold w-100" onclick="exportDatabaseBackupJson()"><i class="bi bi-download me-1"></i> ดาวน์โหลดไฟล์สำรอง (.json)</button>
                   </div>
                 </div>
               </div>
               <div class="col-md-6">
-                <div class="card border-0 shadow-sm h-100">
+                <div class="card h-100">
+                  <div class="card-header-custom"><h5 class="mb-0 fw-bold text-danger"><i class="bi bi-upload me-2"></i>กู้คืนข้อมูล (Restore JSON)</h5></div>
                   <div class="card-body">
-                    <h6 class="fw-bold text-danger mb-3"><i class="bi bi-cloud-upload me-1"></i> กู้คืนฐานข้อมูล</h6>
-                    <input type="file" accept=".json,application/json" class="form-control form-control-sm mb-3" onchange="handleRestoreFileSelect(event)">
                     <div class="mb-3">
-                      <label class="form-label small fw-bold">โหมดการกู้คืน</label>
-                      <select id="restore-mode-select" class="form-select form-select-sm" onchange="toggleRestoreReplaceWarning()">
-                        <option value="merge">ผสานข้อมูล (Upsert)</option>
-                        <option value="replace">แทนที่ทั้งหมด (ล้างข้อมูลเดิมก่อน)</option>
+                      <label class="form-label fw-semibold">โหมดการกู้คืน</label>
+                      <select id="restore-mode-select" class="form-select" onchange="toggleRestoreReplaceWarning()">
+                        <option value="merge">ผสานข้อมูล (Merge / Upsert)</option>
+                        <option value="replace">แทนที่ทั้งหมด (Replace All)</option>
                       </select>
                     </div>
-                    <div id="restore-replace-warning" class="alert alert-danger small py-2" style="display: none;">
-                      พิมพ์ <strong>ยืนยัน</strong> เพื่อล้างข้อมูลเดิมก่อนกู้คืน:
-                      <input type="text" id="restore-confirm-text" class="form-control form-control-sm mt-1">
+                    <div id="restore-replace-warning" class="alert alert-danger small" style="display: none;">
+                      <strong>คำเตือน:</strong> การแทนที่ทั้งหมดจะลบข้อมูลเดิมในฐานข้อมูล พิมพ์ <strong>ยืนยัน</strong> เพื่อปลดล็อก
+                      <input type="text" id="restore-confirm-text" class="form-control form-control-sm mt-2" placeholder="พิมพ์ ยืนยัน">
                     </div>
-                    <div id="restore-preview-box" class="border rounded p-2 mb-3 small bg-light" style="display: none;">
+                    <div class="mb-3">
+                      <input type="file" id="restore-file-input" class="form-control" accept=".json,application/json" onchange="handleRestoreFileSelect(event)">
+                    </div>
+                    <div id="restore-preview-box" class="alert alert-info small" style="display: none;">
+                      <div class="fw-bold mb-1">ตัวอย่างข้อมูลในไฟล์:</div>
                       <div id="restore-preview-content"></div>
                     </div>
                     <div id="restore-progress-box" class="mb-3" style="display: none;">
-                      <div class="progress mb-1">
-                        <div id="restore-progress-bar" class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%;">0%</div>
-                      </div>
+                      <div class="progress mb-1"><div id="restore-progress-bar" class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%;">0%</div></div>
                       <div id="restore-status-text" class="small text-muted"></div>
                     </div>
-                    <button id="btn-execute-restore" class="btn btn-danger fw-bold w-100" disabled onclick="executeDatabaseRestore()">เริ่มกู้คืนข้อมูล</button>
+                    <button id="btn-execute-restore" type="button" class="btn btn-danger fw-bold w-100" disabled onclick="executeDatabaseRestore()"><i class="bi bi-upload me-1"></i> เริ่มกู้คืนข้อมูล</button>
                   </div>
                 </div>
               </div>
@@ -610,17 +682,18 @@
       </div>
     </section>
   </main>
-  <!-- MODALS -->
+
+  <!-- ==================== Modals ==================== -->
   <div class="modal fade" id="mdlSubject" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
     <div class="modal-header modal-header-custom"><h5 class="modal-title fw-bold">จัดการรายวิชา</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
     <div class="modal-body">
       <input type="hidden" id="sbj-id"><input type="hidden" id="sbj-old-name"><input type="hidden" id="sbj-old-term">
-      <div class="mb-3"><label class="form-label fw-bold">ชื่อรายวิชา</label><input type="text" id="sbj-name" class="form-control"></div>
-      <div class="row g-2">
-        <div class="col-6"><label class="form-label fw-bold">ภาคเรียน</label><select id="sbj-term" class="form-select"><option value="2/2569">2/2569</option><option value="1/2569">1/2569</option></select></div>
-        <div class="col-6"><label class="form-label fw-bold">รับสูงสุด (0=ไม่จำกัด)</label><input type="number" id="sbj-capacity" class="form-control" min="0" value="0"></div>
+      <div class="mb-3"><label class="form-label fw-semibold">ชื่อรายวิชา</label><input type="text" id="sbj-name" class="form-control" placeholder="เช่น ฟิสิกส์6(ว33206)"></div>
+      <div class="row g-2 mb-3">
+        <div class="col-6"><label class="form-label fw-semibold">ภาคเรียน</label><select id="sbj-term" class="form-select"><option value="2/2569">2/2569</option><option value="1/2569">1/2569</option><option value="1/2570">1/2570</option></select></div>
+        <div class="col-6"><label class="form-label fw-semibold">รับสูงสุด</label><input type="number" id="sbj-capacity" class="form-control" value="0"></div>
       </div>
-      <div class="mt-3"><label class="form-label fw-bold">สถานะ</label><select id="sbj-status" class="form-select"><option value="active">active</option><option value="inactive">inactive</option></select></div>
+      <div class="mb-3"><label class="form-label fw-semibold">สถานะ</label><select id="sbj-status" class="form-select"><option value="active">active</option><option value="inactive">inactive</option></select></div>
     </div>
     <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button><button type="button" class="btn btn-primary fw-bold" onclick="submitSubject()">บันทึก</button></div>
   </div></div></div>
@@ -628,116 +701,115 @@
   <div class="modal fade" id="mdlStudent" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
     <div class="modal-header modal-header-custom"><h5 class="modal-title fw-bold">จัดการข้อมูลนักเรียน</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
     <div class="modal-body">
-      <ul class="nav nav-tabs mb-3">
-        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#pane-single-std">รายบุคคล</button></li>
-        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-import-text">นำเข้าหลายรายการ</button></li>
+      <ul class="nav nav-tabs mb-3" role="tablist">
+        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#pane-single-student" type="button">รายบุคคล</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#pane-import-text" type="button" id="tab-import-text">นำเข้าจากข้อความ</button></li>
       </ul>
       <div class="tab-content">
-        <div class="tab-pane fade show active" id="pane-single-std">
+        <div class="tab-pane fade show active" id="pane-single-student">
           <input type="hidden" id="std-id">
           <div class="row g-2 mb-2">
-            <div class="col-md-4"><label class="form-label fw-bold">รหัสนักเรียน</label><input type="text" id="std-code" class="form-control"></div>
-            <div class="col-md-8"><label class="form-label fw-bold">ชื่อ-นามสกุล</label><input type="text" id="std-fullname" class="form-control"></div>
+            <div class="col-md-4"><label class="form-label fw-semibold">เลขประจำตัว</label><input type="text" id="std-code" class="form-control"></div>
+            <div class="col-md-8"><label class="form-label fw-semibold">ชื่อ-นามสกุล</label><input type="text" id="std-fullname" class="form-control"></div>
           </div>
           <div class="row g-2">
-            <div class="col-md-4"><label class="form-label fw-bold">เพศ</label><select id="std-gender" class="form-select"><option value="ชาย">ชาย</option><option value="หญิง">หญิง</option></select></div>
-            <div class="col-md-4"><label class="form-label fw-bold">ชั้น / ห้อง</label><input type="text" id="std-class" class="form-control"></div>
-            <div class="col-md-4"><label class="form-label fw-bold">กลุ่ม</label><input type="text" id="std-group" class="form-control"></div>
+            <div class="col-md-4"><label class="form-label fw-semibold">เพศ</label><select id="std-gender" class="form-select"><option value="ชาย">ชาย</option><option value="หญิง">หญิง</option></select></div>
+            <div class="col-md-4"><label class="form-label fw-semibold">ระดับชั้น / ห้อง</label><input type="text" id="std-class" class="form-control" placeholder="เช่น ม.6/1"></div>
+            <div class="col-md-4"><label class="form-label fw-semibold">กลุ่มเรียน</label><input type="text" id="std-group" class="form-control"></div>
           </div>
         </div>
         <div class="tab-pane fade" id="pane-import-text">
-          <div class="mb-2"><label class="form-label fw-bold">ชั้น / ห้อง</label><input type="text" id="batch-std-class" class="form-control" placeholder="เช่น ม.6/1"></div>
-          <textarea id="batch-std-text" class="form-control" rows="7" placeholder="[ชาย]&#10;66001 นายสมชาย ใจดี&#10;[หญิง]&#10;66002 นางสาวสมหญิง รักเรียน"></textarea>
+          <div class="mb-2"><label class="form-label fw-semibold">ระดับชั้น / ห้อง</label><input type="text" id="batch-std-class" class="form-control" placeholder="เช่น ม.6/1"></div>
+          <div class="mb-2"><label class="form-label fw-semibold">รายชื่อ (รหัส เว้นวรรค ชื่อ-นามสกุล)</label><textarea id="batch-std-text" class="form-control" rows="7" placeholder="[ชาย]&#10;00700 นายธีรเทพ ศรีสาตร์&#10;[หญิง]&#10;00668 นางสาวกวินทิพย์ เอมประโคน"></textarea></div>
         </div>
       </div>
     </div>
     <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button><button type="button" class="btn btn-primary fw-bold" onclick="submitStudentForm()">บันทึก</button></div>
   </div></div></div>
 
-  <div class="modal fade" id="addEnrollmentModal" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal fade" id="addEnrollmentModal" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
     <div class="modal-header modal-header-custom"><h5 class="modal-title fw-bold">ลงทะเบียนเรียนแบบกลุ่ม</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
     <div class="modal-body">
       <div class="row g-2 mb-3">
-        <div class="col-md-4"><label class="form-label fw-bold">ชั้น / ห้อง</label><select id="add-enr-class" class="form-select" onchange="filterStudentsByClassForAdd()"></select></div>
-        <div class="col-md-4"><label class="form-label fw-bold">รายวิชา</label><select id="add-enr-subject" class="form-select"></select></div>
-        <div class="col-md-4"><label class="form-label fw-bold">กลุ่มเรียน</label><input type="text" id="add-enr-group" class="form-control" placeholder="เช่น กลุ่ม 1"></div>
+        <div class="col-md-4"><label class="form-label fw-semibold">ระดับชั้น</label><select id="add-enr-class" class="form-select" onchange="filterStudentsByClassForAdd()"></select></div>
+        <div class="col-md-5"><label class="form-label fw-semibold">รายวิชา</label><select id="add-enr-subject" class="form-select"></select></div>
+        <div class="col-md-3"><label class="form-label fw-semibold">กลุ่มเรียน</label><input type="text" id="add-enr-group" class="form-control" placeholder="เช่น กลุ่ม 1"></div>
       </div>
-      <div class="d-flex gap-2 mb-2">
-        <button type="button" class="btn btn-sm btn-outline-primary" onclick="toggleSelectAllStudents(true)">เลือกทั้งหมด</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="toggleSelectAllStudents(false)">ยกเลิกทั้งหมด</button>
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="small fw-semibold">เลือกรายชื่อนักเรียน</span>
+        <div>
+          <button type="button" class="btn btn-sm btn-outline-primary" onclick="toggleSelectAllStudents(true)">เลือกทั้งหมด</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" onclick="toggleSelectAllStudents(false)">ยกเลิกทั้งหมด</button>
+        </div>
       </div>
-      <div id="add-enr-students-list" class="border rounded p-2" style="max-height: 300px; overflow-y: auto;"></div>
+      <div id="add-enr-students-list" class="border rounded p-2" style="max-height: 280px; overflow-y: auto;"></div>
     </div>
-    <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button><button type="button" class="btn btn-primary fw-bold" onclick="saveAddEnrollmentBatch()">บันทึกการลงทะเบียน</button></div>
+    <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button><button type="button" class="btn btn-primary fw-bold" onclick="saveAddEnrollmentBatch()">บันทึกลงทะเบียน</button></div>
   </div></div></div>
 
   <div class="modal fade" id="editEnrollmentModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
-    <div class="modal-header modal-header-custom"><h5 class="modal-title fw-bold">แก้ไขการลงทะเบียนเรียน</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+    <div class="modal-header modal-header-custom"><h5 class="modal-title fw-bold">แก้ไขการลงทะเบียน</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
     <div class="modal-body">
       <input type="hidden" id="edit-enr-id">
-      <div class="mb-3"><label class="form-label fw-bold">ชื่อ-นามสกุล</label><input type="text" id="edit-enr-student" class="form-control" readonly></div>
-      <div class="mb-3"><label class="form-label fw-bold">ระดับชั้น / ห้อง</label><input type="text" id="edit-enr-class" class="form-control" readonly></div>
-      <div class="mb-3"><label class="form-label fw-bold">รายวิชา</label><select id="edit-enr-subject" class="form-select"></select></div>
-      <div class="mb-2"><label class="form-label fw-bold">กลุ่มเรียน</label><input type="text" id="edit-enr-group" class="form-control"></div>
+      <div class="mb-2"><label class="form-label fw-semibold">นักเรียน</label><input type="text" id="edit-enr-student" class="form-control" readonly></div>
+      <div class="mb-2"><label class="form-label fw-semibold">ระดับชั้น</label><input type="text" id="edit-enr-class" class="form-control" readonly></div>
+      <div class="mb-2"><label class="form-label fw-semibold">รายวิชา</label><select id="edit-enr-subject" class="form-select"></select></div>
+      <div class="mb-2"><label class="form-label fw-semibold">กลุ่มเรียน</label><input type="text" id="edit-enr-group" class="form-control"></div>
     </div>
-    <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button><button type="button" class="btn btn-primary fw-bold" onclick="saveEditEnrollment()">บันทึกการแก้ไข</button></div>
+    <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button><button type="button" class="btn btn-primary fw-bold" onclick="saveEditEnrollment()">บันทึก</button></div>
   </div></div></div>
 
-  <div class="modal fade" id="mdlMaterial" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
-    <div class="modal-header modal-header-custom"><h5 class="modal-title fw-bold"><i class="bi bi-journal-text me-2"></i>จัดการใบความรู้ / สื่อประกอบการเรียน</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+  <div class="modal fade" id="mdlMaterial" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header modal-header-custom"><h5 class="modal-title fw-bold">จัดการใบความรู้</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
     <div class="modal-body">
       <input type="hidden" id="mat-id">
-      <div class="row g-2 mb-3">
-        <div class="col-md-6"><label class="form-label fw-bold">รายวิชา</label><select id="mat-subject" class="form-select"></select></div>
-        <div class="col-md-6"><label class="form-label fw-bold">ระดับชั้น / ห้อง</label><select id="mat-class" class="form-select"></select></div>
-      </div>
-      <div class="mb-3"><label class="form-label fw-bold">หัวข้อใบความรู้</label><input type="text" id="mat-title" class="form-control"></div>
-      <div class="mb-3"><label class="form-label fw-bold">ลิงก์สื่อ / เอกสาร / วิดีโอ</label><input type="url" id="mat-link" class="form-control" placeholder="https://..."></div>
-      <div class="mb-2"><label class="form-label fw-bold">คำอธิบายเพิ่มเติม</label><textarea id="mat-desc" class="form-control" rows="3"></textarea></div>
+      <div class="mb-2"><label class="form-label fw-semibold">รายวิชา</label><select id="mat-subject" class="form-select"></select></div>
+      <div class="mb-2"><label class="form-label fw-semibold">ระดับชั้น</label><select id="mat-class" class="form-select"></select></div>
+      <div class="mb-2"><label class="form-label fw-semibold">หัวข้อใบความรู้</label><input type="text" id="mat-title" class="form-control"></div>
+      <div class="mb-2"><label class="form-label fw-semibold">ลิงก์ (Google Drive / Canva / PDF)</label><input type="url" id="mat-link" class="form-control" placeholder="https://..."></div>
+      <div class="mb-2"><label class="form-label fw-semibold">คำอธิบาย</label><textarea id="mat-desc" class="form-control" rows="3"></textarea></div>
     </div>
     <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button><button type="button" class="btn btn-primary fw-bold" onclick="submitMaterial()">บันทึก</button></div>
   </div></div></div>
 
-  <div class="modal fade" id="mdlAssignment" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
-    <div class="modal-header modal-header-custom"><h5 class="modal-title fw-bold"><i class="bi bi-list-task me-2"></i>จัดการภาระงาน / การบ้าน</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+  <div class="modal fade" id="mdlAssignment" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header modal-header-custom"><h5 class="modal-title fw-bold">จัดการภาระงาน</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
     <div class="modal-body">
       <input type="hidden" id="asn-id">
-      <div class="mb-3"><label class="form-label fw-bold">หัวข้องาน</label><input type="text" id="asn-title" class="form-control"></div>
-      <div class="row g-2 mb-3">
-        <div class="col-md-6"><label class="form-label fw-bold">รายวิชา</label><select id="asn-subject" class="form-select"></select></div>
-        <div class="col-md-6"><label class="form-label fw-bold">ระดับชั้น / ห้อง</label><select id="asn-class" class="form-select"></select></div>
+      <div class="mb-2"><label class="form-label fw-semibold">ชื่อภาระงาน</label><input type="text" id="asn-title" class="form-control"></div>
+      <div class="row g-2 mb-2">
+        <div class="col-md-6"><label class="form-label fw-semibold">รายวิชา</label><select id="asn-subject" class="form-select"></select></div>
+        <div class="col-md-6"><label class="form-label fw-semibold">ระดับชั้น</label><select id="asn-class" class="form-select"></select></div>
       </div>
-      <div class="row g-2 mb-3">
-        <div class="col-md-4"><label class="form-label fw-bold">รูปแบบงาน</label><select id="asn-type" class="form-select"><option value="single">งานเดี่ยว</option><option value="group">งานกลุ่ม</option></select></div>
-        <div class="col-md-4"><label class="form-label fw-bold">คะแนนเต็ม</label><input type="number" id="asn-score" class="form-control" min="0" value="10"></div>
-        <div class="col-md-4"><label class="form-label fw-bold">กำหนดส่ง</label><input type="date" id="asn-date" class="form-control"></div>
+      <div class="row g-2 mb-2">
+        <div class="col-md-4"><label class="form-label fw-semibold">ประเภท</label><select id="asn-type" class="form-select"><option value="single">งานเดี่ยว</option><option value="group">งานกลุ่ม</option></select></div>
+        <div class="col-md-4"><label class="form-label fw-semibold">คะแนนเต็ม</label><input type="number" id="asn-score" class="form-control" value="10"></div>
+        <div class="col-md-4"><label class="form-label fw-semibold">กำหนดส่ง</label><input type="date" id="asn-date" class="form-control"></div>
       </div>
-      <div class="form-check form-switch mb-3 p-2 ps-5 bg-warning-subtle rounded border border-warning-subtle">
+      <div class="form-check mb-2">
         <input class="form-check-input" type="checkbox" id="asn-allow-late">
-        <label class="form-check-label fw-bold text-dark" for="asn-allow-late">เปิดให้ส่งงานใหม่ / อนุญาตให้ส่งแม้เลยกำหนดส่งแล้ว</label>
+        <label class="form-check-label small" for="asn-allow-late">อนุญาตให้ส่งงานย้อนหลังหลังเลยกำหนด</label>
       </div>
-      <div class="mb-3"><label class="form-label fw-bold">ลิงก์ใบงาน / คำสั่งเพิ่มเติม (ถ้ามี)</label><input type="url" id="asn-link" class="form-control" placeholder="https://..."></div>
-      <div class="mb-2"><label class="form-label fw-bold">รายละเอียดงาน</label><textarea id="asn-desc" class="form-control" rows="3"></textarea></div>
+      <div class="mb-2"><label class="form-label fw-semibold">ลิงก์ใบงาน</label><input type="url" id="asn-link" class="form-control" placeholder="https://..."></div>
+      <div class="mb-2"><label class="form-label fw-semibold">คำอธิบาย</label><textarea id="asn-desc" class="form-control" rows="2"></textarea></div>
     </div>
-    <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button><button type="button" class="btn btn-primary fw-bold" onclick="submitAssignment()">บันทึกภาระงาน</button></div>
+    <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button><button type="button" class="btn btn-primary fw-bold" onclick="submitAssignment()">บันทึก</button></div>
   </div></div></div>
 
-  <div class="modal fade" id="modalGrading" tabindex="-1"><div class="modal-dialog modal-fullscreen"><div class="modal-content">
-    <div class="modal-header modal-header-custom"><h5 class="modal-title fw-bold"><i class="bi bi-check2-square me-2"></i>ตรวจงานและให้คะแนน</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+  <div class="modal fade" id="modalGrading" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header modal-header-custom"><h5 class="modal-title fw-bold"><i class="bi bi-clipboard-check me-2"></i>ตรวจผลงานนักเรียน</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
     <div class="modal-body">
-      <div class="grading-meta-bar">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
         <div>
-          <span class="fw-bold text-primary me-2" id="gradeStudentName">-</span>
-          <span class="small text-muted" id="gradeSubjectTask">-</span>
+          <div id="gradeStudentName" class="fw-bold text-primary fs-6">-</div>
+          <div id="gradeSubjectTask" class="small text-muted">-</div>
         </div>
-        <span class="badge bg-success-subtle text-success border border-success-subtle fs-6" id="gradeMaxScore">-</span>
+        <span id="gradeMaxScore" class="badge bg-info text-dark fs-6">คะแนนเต็ม: 0 คะแนน</span>
       </div>
-      <div id="gradeSubmissionContent">-</div>
-    </div>
-    <div class="grading-score-dock p-3">
+      <div id="gradeSubmissionContent" class="mb-3 d-flex flex-column"></div>
       <div class="row g-2">
-        <div class="col-md-4"><label class="form-label fw-bold mb-1">คะแนนที่ได้</label><input type="number" step="0.5" id="inputGradeScore" class="form-control"></div>
-        <div class="col-md-8"><label class="form-label fw-bold mb-1">ข้อเสนอแนะจากครู</label><textarea id="inputGradeComment" class="form-control" rows="1"></textarea></div>
+        <div class="col-md-4"><label class="form-label fw-semibold">คะแนนที่ได้</label><input type="number" step="0.5" id="inputGradeScore" class="form-control" placeholder="กรอกคะแนน"></div>
+        <div class="col-md-8"><label class="form-label fw-semibold">ข้อเสนอแนะ / หมายเหตุ</label><input type="text" id="inputGradeComment" class="form-control" placeholder="เช่น ทำได้ดีมาก หรือ จุดที่ควรแก้ไข"></div>
       </div>
     </div>
     <div class="modal-footer justify-content-between">
@@ -1218,7 +1290,7 @@
       const c = document.getElementById('container-enrollments'); if (!c) return; const term = getCurrentTerm(); const cls = document.getElementById('flt-enr-class')?.value || ''; const sbj = document.getElementById('flt-enr-subject')?.value || ''; const q = (document.getElementById('search-enr-text')?.value || '').trim().toLowerCase();
       const rows = globalEnrollments.filter(e => normalizeTerm(e.term) === term && (!cls || e.classGroup === cls) && (!sbj || e.subjectName === sbj) && (!q || e.studentName.toLowerCase().includes(q) || normalizeCode(e.studentCode).toLowerCase().includes(q) || (e.studentGroup || '').toLowerCase().includes(q)));
       if (!rows.length) { c.innerHTML = `<p class="text-center text-muted py-4">ไม่พบข้อมูลการลงทะเบียนเรียนในภาคเรียน ${escapeHtml(term)}</p>`; return; }
-      c.innerHTML = `<div class="table-responsive table-freeze-wrap-md"><table class="table table-hover align-middle table-sticky-freeze freeze-two-cols" style="--col1-w: 130px;"><thead><tr><th>ระดับชั้น</th><th>ชื่อ-นามสกุล</th><th>รายวิชา</th><th>กลุ่มเรียน</th><th class="text-center">ภาคเรียน</th><th>วันที่ลงทะเบียน</th><th class="text-center">จัดการ</th></tr></thead><tbody>${rows.map(e => `<tr><td>${escapeHtml(e.classGroup)}</td><td class="student-name-cell fw-bold">${escapeHtml(e.studentName)}</td><td>${escapeHtml(e.subjectName)}</td><td><span class="badge bg-primary-subtle text-primary border">${escapeHtml(e.studentGroup || '-')}</span></td><td class="text-center"><span class="badge bg-info text-dark">${escapeHtml(normalizeTerm(e.term))}</span></td><td class="small text-muted">${escapeHtml(formatDateDisplay(e.enrolledAt))}</td><td class="text-center"><button class="btn btn-sm btn-outline-primary me-1" onclick="openEditEnrollmentModal('${escapeHtml(e.id)}')"><i class="bi bi-pencil-square"></i></button><button class="btn btn-sm btn-outline-danger" onclick="confirmDeleteEnrollment('${escapeHtml(e.id)}')"><i class="bi bi-trash"></i></button></td></tr>`).join('')}</tbody></table></div>`;
+      c.innerHTML = `<div class="table-responsive table-freeze-wrap-md"><table class="table table-hover align-middle table-sticky-freeze freeze-two-cols" style="--col1-w: 95px;"><thead><tr><th>ระดับชั้น</th><th>ชื่อ-นามสกุล</th><th>รายวิชา</th><th>กลุ่มเรียน</th><th class="text-center">ภาคเรียน</th><th>วันที่ลงทะเบียน</th><th class="text-center">จัดการ</th></tr></thead><tbody>${rows.map(e => `<tr><td>${escapeHtml(e.classGroup)}</td><td class="student-name-cell fw-bold">${escapeHtml(e.studentName)}</td><td>${escapeHtml(e.subjectName)}</td><td><span class="badge bg-primary-subtle text-primary border">${escapeHtml(e.studentGroup || '-')}</span></td><td class="text-center"><span class="badge bg-info text-dark">${escapeHtml(normalizeTerm(e.term))}</span></td><td class="small text-muted">${escapeHtml(formatDateDisplay(e.enrolledAt))}</td><td class="text-center"><button class="btn btn-sm btn-outline-primary me-1" onclick="openEditEnrollmentModal('${escapeHtml(e.id)}')"><i class="bi bi-pencil-square"></i></button><button class="btn btn-sm btn-outline-danger" onclick="confirmDeleteEnrollment('${escapeHtml(e.id)}')"><i class="bi bi-trash"></i></button></td></tr>`).join('')}</tbody></table></div>`;
     }
     function openAddEnrollmentModal() { populateClassFilterDropdowns(); populateSubjectFilterDropdowns(); document.getElementById('add-enr-group').value = ''; filterStudentsByClassForAdd(); new bootstrap.Modal(document.getElementById('addEnrollmentModal')).show(); }
     function filterStudentsByClassForAdd() { const cls = document.getElementById('add-enr-class').value, term = getCurrentTerm(), el = document.getElementById('add-enr-students-list'); const list = globalStudents.filter(s => s.classGroup === cls && isStudentInTerm(s, term)); el.innerHTML = list.length ? list.map((s, i) => `<div class="form-check py-1 border-bottom"><input class="form-check-input enr-std-checkbox" type="checkbox" value="${escapeHtml(s.name)}" id="enr_chk_${i}" checked><label class="form-check-label w-100 cursor-pointer" for="enr_chk_${i}"><span class="badge bg-secondary me-2">${escapeHtml(normalizeCode(s.studentCode))}</span><strong>${escapeHtml(s.name)}</strong></label></div>`).join('') : '<p class="text-muted text-center mb-0">ไม่พบรายชื่อนักเรียน</p>'; }
@@ -1278,7 +1350,7 @@
       let students = getEnrolledStudentsForContext_(cls, sbj, term);
       if (q) students = students.filter(s => normalizeCode(s.studentCode).toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || (s.studentGroup || '').toLowerCase().includes(q));
       if (!students.length) { thead.innerHTML = ''; tbody.innerHTML = '<tr><td class="text-center text-muted py-4 no-sticky-first">ไม่พบนักเรียนที่ลงทะเบียนวิชานี้</td></tr>'; return; }
-      thead.innerHTML = `<tr><th style="min-width:90px;">รหัส</th><th style="min-width:190px;">ชื่อ-นามสกุล</th><th class="text-center" style="min-width:95px;">กลุ่ม</th>${tasks.map(a => `<th class="text-center grade-btn-cell"><div class="small fw-bold">${escapeHtml(a.title)}</div><span class="badge bg-light text-dark border">เต็ม ${Number(a.score || 0)}</span></th>`).join('')}</tr>`;
+      thead.innerHTML = `<tr><th style="min-width:76px;">รหัส</th><th style="min-width:195px;">ชื่อ-นามสกุล</th><th class="text-center" style="min-width:95px;">กลุ่ม</th>${tasks.map(a => `<th class="text-center grade-btn-cell"><div class="small fw-bold">${escapeHtml(a.title)}</div><span class="badge bg-light text-dark border">เต็ม ${Number(a.score || 0)}</span></th>`).join('')}</tr>`;
       tbody.innerHTML = students.map(s => { const code = normalizeCode(s.studentCode); return `<tr><td class="fw-bold">${escapeHtml(code)}</td><td class="student-name-cell">${escapeHtml(s.name)}</td><td class="text-center"><span class="badge bg-light text-dark border">${escapeHtml(s.studentGroup || '-')}</span></td>${tasks.map(a => { const sub = globalSubmissions.find(x => normalizeCode(x.studentCode) === code && x.assignmentId === String(a.id).trim()); let badge = '<span class="badge bg-secondary-subtle text-secondary">ยังไม่ส่ง</span>', clsBtn = 'btn-outline-secondary'; if (sub) { if (sub.status === 'ส่งงานผิด') { badge = '<span class="badge bg-danger">ส่งงานผิด</span>'; clsBtn = 'btn-outline-danger'; } else if (sub.status === 'ตรวจแล้ว' || (sub.score !== '' && sub.score !== null)) { badge = `<span class="badge bg-success">${escapeHtml(String(sub.score))} / ${Number(a.score || 0)}</span>`; clsBtn = 'btn-outline-success'; } else if (sub.link || sub.status === 'ส่งแล้ว') { badge = '<span class="badge bg-warning text-dark">รอตรวจ</span>'; clsBtn = 'btn-outline-warning'; } } return `<td class="text-center grade-btn-cell"><button type="button" class="btn btn-sm ${clsBtn} w-100" onclick="openGradingModalByKeys('${escapeHtml(code)}','${escapeHtml(a.id)}')">${badge}</button></td>`; }).join('')}</tr>`; }).join('');
     }
     function openGradingModalByKeys(code, asnId) {
@@ -1335,7 +1407,7 @@
       const totalMax = tasks.reduce((sum, a) => sum + Number(a.score || 0), 0);
       let students = getEnrolledStudentsForContext_(cls, sbj, term);
       if (q) students = students.filter(s => normalizeCode(s.studentCode).toLowerCase().includes(q) || s.name.toLowerCase().includes(q));
-      let html = `<table id="tbl-reports" class="table table-bordered table-hover align-middle table-sticky-freeze freeze-two-cols table-report-single-line mb-0" style="--col1-w: 90px;"><thead><tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>ชั้น</th>${tasks.map(a => `<th class="text-center">${escapeHtml(a.title)}<br><small>(${Number(a.score || 0)})</small></th>`).join('')}<th class="text-center">รวม (${totalMax})</th><th class="text-center">%</th><th class="text-center">เกรด</th></tr></thead><tbody>`;
+      let html = `<table id="tbl-reports" class="table table-bordered table-hover align-middle table-sticky-freeze freeze-two-cols table-report-single-line mb-0" style="--col1-w: 76px;"><thead><tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>ชั้น</th>${tasks.map(a => `<th class="text-center">${escapeHtml(a.title)}<br><small>(${Number(a.score || 0)})</small></th>`).join('')}<th class="text-center">รวม (${totalMax})</th><th class="text-center">%</th><th class="text-center">เกรด</th></tr></thead><tbody>`;
       students.forEach(s => { const code = normalizeCode(s.studentCode); let sum = 0; const cells = tasks.map(a => { const sub = globalSubmissions.find(x => normalizeCode(x.studentCode) === code && x.assignmentId === String(a.id).trim()); const val = (sub && sub.status !== 'ส่งงานผิด' && sub.score !== '' && !isNaN(Number(sub.score))) ? Number(sub.score) : 0; sum += val; return `<td class="text-center">${sub && sub.score !== '' && sub.status !== 'ส่งงานผิด' ? val : '-'}</td>`; }).join(''); const pct = totalMax > 0 ? (sum / totalMax) * 100 : 0; html += `<tr><td class="fw-bold">${escapeHtml(code)}</td><td class="student-name-cell">${escapeHtml(s.name)}</td><td>${escapeHtml(s.classGroup)}</td>${cells}<td class="text-center fw-bold text-primary">${sum}</td><td class="text-center">${pct.toFixed(1)}%</td><td class="text-center fw-bold">${getGradeFromPercent(pct)}</td></tr>`; });
       c.innerHTML = html + '</tbody></table>';
     }
