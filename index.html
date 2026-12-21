@@ -1085,7 +1085,7 @@
       ['global-term-select','sbj-term'].forEach(id => { const sel = document.getElementById(id); if (!sel) return; const prev = sel.value; const ex = Array.from(sel.options).map(o => o.value); Object.keys(set).forEach(t => { if (!ex.includes(t)) { const o = document.createElement('option'); o.value = t; o.textContent = t; sel.appendChild(o); } }); if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev; });
     }
     function addCustomTerm() { const inp = document.getElementById('new-term-input'); const fmt = formatTermSlash(inp?.value); if (!isValidSlashTerm(fmt)) { alert('กรุณากรอกภาคเรียนในรูปแบบ 1/2569'); return; } ['global-term-select','sbj-term'].forEach(id => { const sel = document.getElementById(id); if (!sel) return; if (!Array.from(sel.options).some(o => o.value === fmt)) { const o = document.createElement('option'); o.value = fmt; o.textContent = fmt; sel.appendChild(o); } sel.value = fmt; }); if (inp) inp.value = ''; onGlobalTermChange(); }
-    function onGlobalTermChange() { updateTermBadges(); populateClassFilterDropdowns(); populateSubjectFilterDropdowns(); if (loggedInStudent) renderStudentDashboardAfterLogin(loggedInStudent); if (isTeacherLoggedIn) { renderSubjects(); renderStudents(); renderEnrollmentsTable(); renderMaterialsTeacher(); renderAssignments(); if (document.getElementById('flt-grade-subject')?.value) renderGradingTable(); if (document.getElementById('att-subject')?.value) loadAttendanceList(); if (document.getElementById('flt-rpt-subject')?.value) renderReports(); } }
+    function onGlobalTermChange() { updateTermBadges(); populateClassFilterDropdowns(); populateSubjectFilterDropdowns(); if (loggedInStudent) renderStudentDashboardAfterLogin(loggedInStudent); if (isTeacherLoggedIn) { renderSubjects(); renderStudents(); renderEnrollmentsTable(); renderMaterialsTeacher(); renderAssignments(); loadGradeSubjectsAndTable(); if (document.getElementById('att-subject')?.value) loadAttendanceList(); if (document.getElementById('flt-rpt-subject')?.value) renderReports(); } }
 
     function splitSubmissionUrls(raw) { const s = String(raw || '').trim(); if (!s) return []; const p = s.split(/[\r\n]+|,\s*(?=https?:\/\/)/i).map(x => x.trim()).filter(Boolean); return p.length ? p : [s]; }
     function formatCanvaEmbedUrl(u) { const m = String(u || '').match(/canva\.com\/design\/([a-zA-Z0-9_-]+)/i); return m ? `https://www.canva.com/design/${m[1]}/view?embed` : ''; }
@@ -1228,10 +1228,23 @@
     }
 
     async function logoutTeacher() { showLoading('กำลังออกจากระบบ...'); await supabaseClient.auth.signOut(); hideLoading(); isTeacherLoggedIn = false; currentTeacherEmail = ''; document.getElementById('teacher-login').style.display = 'block'; document.getElementById('teacher-dashboard').style.display = 'none'; showToast('ออกจากระบบแล้ว', 'secondary'); }
-    async function refreshAllTeacherData() { updateTermBadges(); if (loadDataCache()) { syncTermOptionsFromData(); populateClassFilterDropdowns(); populateSubjectFilterDropdowns(); renderSubjects(); renderStudents(); renderEnrollmentsTable(); renderMaterialsTeacher(); renderAssignments(); } try { applyLoadedDataset(await runServer('getStudentInitialData', []), true); } catch (e) {} }
+    async function refreshAllTeacherData() { updateTermBadges(); if (loadDataCache()) { syncTermOptionsFromData(); populateClassFilterDropdowns(); populateSubjectFilterDropdowns(); renderSubjects(); renderStudents(); renderEnrollmentsTable(); renderMaterialsTeacher(); renderAssignments(); loadGradeSubjectsAndTable(); } try { applyLoadedDataset(await runServer('getStudentInitialData', []), true); loadGradeSubjectsAndTable(); } catch (e) {} }
 
     function getDistinctClasses() { const set = new Set(); globalStudents.forEach(s => { if (s.classGroup) set.add(String(s.classGroup).trim()); }); globalEnrollments.forEach(e => { if (e.classGroup) set.add(String(e.classGroup).trim()); }); return Array.from(set).sort((a, b) => a.localeCompare(b, 'th')); }
     function getSubjectsForTerm(term) { const t = normalizeTerm(term || getCurrentTerm()); return globalSubjects.filter(s => normalizeTerm(s.term) === t); }
+    function getActiveSubjectNamesForTerm_(term) {
+      const targetTerm = normalizeTerm(term || getCurrentTerm());
+      return Array.from(new Set(
+        (globalSubjects || [])
+          .filter(s =>
+            normalizeTerm(s.term) === targetTerm &&
+            String(s.status || '').trim().toLowerCase() === 'active' &&
+            String(s.name || '').trim()
+          )
+          .map(s => String(s.name).trim())
+      )).sort((a, b) => a.localeCompare(b, 'th'));
+    }
+
     function populateClassFilterDropdowns() {
       const classes = getDistinctClasses();
       ['flt-std-class','flt-enr-class','flt-mat-class','flt-asn-class','flt-grade-class','flt-rpt-class'].forEach(id => { const sel = document.getElementById(id); if (!sel) return; const prev = sel.value; sel.innerHTML = `<option value="">${id === 'flt-grade-class' ? '-- เลือกระดับชั้น / ห้อง --' : '-- ทุกชั้นเรียน / ห้อง --'}</option>`; classes.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; sel.appendChild(o); }); if (prev && classes.includes(prev)) sel.value = prev; });
@@ -1239,8 +1252,12 @@
       const ss = document.getElementById('std-search-class'); if (ss) { const prev = ss.value; ss.innerHTML = '<option value="">-- เลือกระดับชั้น / ห้อง --</option>'; classes.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; ss.appendChild(o); }); if (prev && classes.includes(prev)) ss.value = prev; }
     }
     function populateSubjectFilterDropdowns() {
-      const term = getCurrentTerm(); const names = getSubjectsForTerm(term).map(s => s.name).filter(Boolean);
-      ['flt-enr-subject','flt-asn-subject','flt-grade-subject','flt-rpt-subject','att-subject'].forEach(id => { const sel = document.getElementById(id); if (!sel) return; const prev = sel.value; let first = '<option value="">-- ทุกวิชา --</option>'; if (id === 'flt-grade-subject') first = '<option value="">-- เลือกวิชาเพื่อตรวจงาน --</option>'; if (id === 'flt-rpt-subject') first = '<option value="">-- เลือกวิชาเพื่อตัดเกรด --</option>'; if (id === 'att-subject') first = '<option value="">-- เลือกรายวิชา --</option>'; sel.innerHTML = first; names.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); }); if (prev && names.includes(prev)) sel.value = prev; });
+      const term = getCurrentTerm();
+      const names = getSubjectsForTerm(term).map(s => s.name).filter(Boolean);
+      const activeNames = getActiveSubjectNamesForTerm_(term);
+      ['flt-enr-subject','flt-asn-subject','flt-rpt-subject','att-subject'].forEach(id => { const sel = document.getElementById(id); if (!sel) return; const prev = sel.value; let first = '<option value="">-- ทุกวิชา --</option>'; if (id === 'flt-rpt-subject') first = '<option value="">-- เลือกวิชาเพื่อตัดเกรด --</option>'; if (id === 'att-subject') first = '<option value="">-- เลือกรายวิชา --</option>'; sel.innerHTML = first; names.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); }); if (prev && names.includes(prev)) sel.value = prev; });
+      const gs = document.getElementById('flt-grade-subject');
+      if (gs) { const prev = gs.value; gs.innerHTML = '<option value="">-- เลือกวิชาเพื่อตรวจงาน --</option>'; activeNames.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; gs.appendChild(o); }); if (prev && activeNames.includes(prev)) gs.value = prev; else gs.value = ''; }
       const mf = document.getElementById('flt-mat-subject'); if (mf) { const prev = mf.value; mf.innerHTML = `<option value="ALL">-- แสดงทุกรายวิชา (ภาค ${escapeHtml(term)}) --</option>`; names.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; mf.appendChild(o); }); if (prev && (prev === 'ALL' || names.includes(prev))) mf.value = prev; }
       ['mat-subject','asn-subject','add-enr-subject','edit-enr-subject'].forEach(id => { const sel = document.getElementById(id); if (!sel) return; const prev = sel.value; sel.innerHTML = ''; names.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); }); if (prev && names.includes(prev)) sel.value = prev; });
     }
@@ -1258,11 +1275,11 @@
       if (!name) { alert('กรุณากรอกชื่อรายวิชา'); return; } if (!isValidSlashTerm(term)) { alert('รูปแบบภาคเรียนต้องเป็น 1/2569'); return; }
       bootstrap.Modal.getInstance(document.getElementById('mdlSubject'))?.hide();
       showLoading('กำลังบันทึกรายวิชา...');
-      try { globalSubjects = await runServer('saveSubject', [{ id, oldName, oldTerm, name, term, maxCapacity, status }]); saveDataCache(); populateSubjectFilterDropdowns(); renderSubjects(); showToast('บันทึกรายวิชาแล้ว', 'success'); }
+      try { globalSubjects = await runServer('saveSubject', [{ id, oldName, oldTerm, name, term, maxCapacity, status }]); saveDataCache(); populateSubjectFilterDropdowns(); renderSubjects(); loadGradeSubjectsAndTable(); showToast('บันทึกรายวิชาแล้ว', 'success'); }
       catch (e) { alert('บันทึกไม่สำเร็จ: ' + (e?.message || e)); }
       finally { hideLoading(); }
     }
-    async function confirmDeleteSubject(id) { if (!confirm('ยืนยันการลบรายวิชานี้ใช่หรือไม่?')) return; showLoading('กำลังลบรายวิชา...'); try { globalSubjects = await runServer('deleteSubject', [id]); saveDataCache(); populateSubjectFilterDropdowns(); renderSubjects(); showToast('ลบรายวิชาแล้ว', 'success'); } catch (e) { alert('ลบไม่สำเร็จ: ' + (e?.message || e)); } finally { hideLoading(); } }
+    async function confirmDeleteSubject(id) { if (!confirm('ยืนยันการลบรายวิชานี้ใช่หรือไม่?')) return; showLoading('กำลังลบรายวิชา...'); try { globalSubjects = await runServer('deleteSubject', [id]); saveDataCache(); populateSubjectFilterDropdowns(); renderSubjects(); loadGradeSubjectsAndTable(); showToast('ลบรายวิชาแล้ว', 'success'); } catch (e) { alert('ลบไม่สำเร็จ: ' + (e?.message || e)); } finally { hideLoading(); } }
 
     function renderStudents() {
       const tb = document.getElementById('tbl-students'); if (!tb) return; const term = getCurrentTerm(); const cls = document.getElementById('flt-std-class')?.value || ''; const q = (document.getElementById('flt-std-search')?.value || '').trim().toLowerCase();
@@ -1338,14 +1355,18 @@
 
     async function loadAndRenderGradingTable() { showLoading('กำลังรีเฟรชข้อมูลตรวจงาน...'); try { applyLoadedDataset(await runServer('getStudentInitialData', []), false); loadGradeSubjectsAndTable(); showToast('อัปเดตข้อมูลล่าสุดแล้ว', 'success'); } catch (e) { alert('รีเฟรชไม่สำเร็จ: ' + (e?.message || e)); } finally { hideLoading(); } }
     function loadGradeSubjectsAndTable() {
-      const cls = document.getElementById('flt-grade-class')?.value || '', sel = document.getElementById('flt-grade-subject'), term = getCurrentTerm(); if (!sel) return;
-      const prev = sel.value, names = Array.from(new Set([...getSubjectsForTerm(term).map(s => s.name), ...globalEnrollments.filter(e => normalizeTerm(e.term) === term && (!cls || e.classGroup === cls)).map(e => e.subjectName)].filter(Boolean)));
-      sel.innerHTML = '<option value="">-- เลือกวิชาเพื่อตรวจงาน --</option>'; names.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); }); if (prev && names.includes(prev)) sel.value = prev; renderGradingTable();
+      const sel = document.getElementById('flt-grade-subject'), term = getCurrentTerm(); if (!sel) return;
+      const prev = sel.value, names = getActiveSubjectNamesForTerm_(term);
+      sel.innerHTML = '<option value="">-- เลือกวิชาเพื่อตรวจงาน --</option>';
+      names.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
+      if (prev && names.includes(prev)) sel.value = prev; else sel.value = '';
+      renderGradingTable();
     }
     function renderGradingTable() {
       const thead = document.getElementById('tbl-grading-header'), tbody = document.getElementById('tbl-grading-body'); if (!thead || !tbody) return;
       const term = getCurrentTerm(), cls = document.getElementById('flt-grade-class')?.value || '', sbj = document.getElementById('flt-grade-subject')?.value || '', q = (document.getElementById('flt-grade-search')?.value || '').trim().toLowerCase();
-      if (!sbj) { thead.innerHTML = ''; tbody.innerHTML = `<tr><td class="text-center text-muted py-4 no-sticky-first">กรุณาเลือกวิชาเพื่อแสดงตารางตรวจงาน (ภาคเรียน ${escapeHtml(term)})</td></tr>`; return; }
+      const activeNames = getActiveSubjectNamesForTerm_(term);
+      if (!sbj || !activeNames.includes(sbj)) { thead.innerHTML = ''; tbody.innerHTML = `<tr><td class="text-center text-muted py-4 no-sticky-first">กรุณาเลือกวิชาที่เปิดใช้งาน (active) ในภาคเรียน ${escapeHtml(term)} เพื่อแสดงตารางตรวจงาน</td></tr>`; return; }
       const tasks = globalAssignments.filter(a => normalizeTerm(a.term) === term && a.subject === sbj && (!cls || a.classGroup === cls || a.classGroup === 'ทุกชั้น'));
       let students = getEnrolledStudentsForContext_(cls, sbj, term);
       if (q) students = students.filter(s => normalizeCode(s.studentCode).toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || (s.studentGroup || '').toLowerCase().includes(q));
@@ -1433,7 +1454,7 @@
 
     function getStudentActiveSubjects_(student, term) {
       const t = normalizeTerm(term || getCurrentTerm()), code = normalizeCode(student.studentCode), name = String(student.name || '').trim(), cls = String(student.classGroup || '').trim();
-      const activeNames = new Set(globalSubjects.filter(s => normalizeTerm(s.term) === t && String(s.status || 'active').toLowerCase() === 'active').map(s => s.name));
+      const activeNames = new Set(getActiveSubjectNamesForTerm_(t));
       const enrolled = globalEnrollments.filter(e => normalizeTerm(e.term) === t && ((code && normalizeCode(e.studentCode) === code) || (e.studentName === name && (!cls || !e.classGroup || e.classGroup === cls)))).map(e => e.subjectName).filter(n => activeNames.has(n));
       return Array.from(new Set(enrolled));
     }
