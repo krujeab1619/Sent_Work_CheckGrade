@@ -828,7 +828,14 @@
       <div class="small text-muted mb-3" id="attDetailSubject">-</div>
       <div class="table-responsive" style="max-height: 340px; overflow-y: auto;">
         <table class="table table-bordered table-sm align-middle mb-0">
-          <thead class="table-light"><tr><th>วันที่</th><th class="text-center">สถานะ</th><th class="text-center">ลบ</th></tr></thead>
+          <thead class="table-light">
+            <tr>
+              <th>วันที่</th>
+              <th class="text-center">สถานะ</th>
+              <th class="text-center">แก้ไข</th>
+              <th class="text-center">ลบ</th>
+            </tr>
+          </thead>
           <tbody id="tbl-student-att-detail-body"></tbody>
         </table>
       </div>
@@ -1044,6 +1051,28 @@
           const { error } = await supabaseClient.from('attendance').insert(rows); if (error) throw error;
           return { success: true, message: `บันทึกการเช็กชื่อเรียบร้อยแล้ว (${rows.length} คน)` };
         }
+        case 'updateSingleAttendanceRecord': {
+          const [attId, cls, sbj, dateStr, studentCode, newStatus, term] = args;
+          const nowIso = new Date().toISOString();
+          if (attId) {
+            const { error } = await supabaseClient
+              .from('attendance')
+              .update({ status: newStatus, recorded_at: nowIso })
+              .eq('attendance_id', attId);
+            if (error) throw error;
+          } else {
+            const { error } = await supabaseClient
+              .from('attendance')
+              .update({ status: newStatus, recorded_at: nowIso })
+              .eq('class_group', cls)
+              .eq('subject', sbj)
+              .eq('check_date', dateStr)
+              .eq('student_code', normalizeCode(studentCode))
+              .eq('term', normalizeTerm(term));
+            if (error) throw error;
+          }
+          return { success: true };
+        }
         case 'deleteAttendanceData': { const [cls, sbj, dateStr, term] = args; const { error } = await supabaseClient.from('attendance').delete().eq('class_group', cls).eq('subject', sbj).eq('check_date', dateStr).eq('term', normalizeTerm(term)); if (error) throw error; return { success: true, message: 'ลบข้อมูลการเช็กชื่อเรียบร้อยแล้ว' }; }
         case 'deleteSingleAttendanceById': {
           const [attId, cls, sbj, dateStr, studentCode, , term] = args; let q = supabaseClient.from('attendance').delete();
@@ -1257,7 +1286,7 @@
       const activeNames = getActiveSubjectNamesForTerm_(term);
       ['flt-enr-subject','flt-asn-subject','flt-rpt-subject','att-subject'].forEach(id => { const sel = document.getElementById(id); if (!sel) return; const prev = sel.value; let first = '<option value="">-- ทุกวิชา --</option>'; if (id === 'flt-rpt-subject') first = '<option value="">-- เลือกวิชาเพื่อตัดเกรด --</option>'; if (id === 'att-subject') first = '<option value="">-- เลือกรายวิชา --</option>'; sel.innerHTML = first; names.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); }); if (prev && names.includes(prev)) sel.value = prev; });
       const gs = document.getElementById('flt-grade-subject');
-      if (gs) { const prev = gs.value; gs.innerHTML = '<option value="">-- เลือกวิชาเพื่อตรวจงาน --</option>'; activeNames.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; gs.appendChild(o); }); if (prev && activeNames.includes(prev)) gs.value = prev; else gs.value = ''; }
+      if (gs) { const prev = gs.value; gs.innerHTML = '<option value="">-- เลือกวิชาเพื่อตรวจงาน --</option>'; activeNames.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); }); if (prev && activeNames.includes(prev)) gs.value = prev; else gs.value = ''; }
       const mf = document.getElementById('flt-mat-subject'); if (mf) { const prev = mf.value; mf.innerHTML = `<option value="ALL">-- แสดงทุกรายวิชา (ภาค ${escapeHtml(term)}) --</option>`; names.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; mf.appendChild(o); }); if (prev && (prev === 'ALL' || names.includes(prev))) mf.value = prev; }
       ['mat-subject','asn-subject','add-enr-subject','edit-enr-subject'].forEach(id => { const sel = document.getElementById(id); if (!sel) return; const prev = sel.value; sel.innerHTML = ''; names.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); }); if (prev && names.includes(prev)) sel.value = prev; });
     }
@@ -1417,8 +1446,73 @@
       tb.innerHTML = students.map(s => { const c = normalizeCode(s.studentCode), recs = (byCode[c] || []).sort((a,b) => b.date.localeCompare(a.date)); currentAttendanceSummaryMap[c] = { student: s, records: recs }; let p=0,l=0,v=0,a=0; recs.forEach(r => { if (r.status==='มา') p++; else if (r.status==='สาย') l++; else if (r.status==='ลา') v++; else if (r.status==='ขาด') a++; }); const tot = p+l+v+a, pct = tot ? ((p+l+v)/tot)*100 : 100; return `<tr><td class="text-center fw-bold">${escapeHtml(c)}</td><td class="student-name-cell">${escapeHtml(s.name)}</td><td class="text-center text-success fw-bold">${p}</td><td class="text-center text-warning fw-bold">${l}</td><td class="text-center text-info fw-bold">${v}</td><td class="text-center text-danger fw-bold">${a}</td><td class="text-center fw-bold">${tot}</td><td class="text-center fw-bold">${pct.toFixed(1)}%</td><td class="text-center"><span class="badge ${pct>=80?'bg-success':'bg-danger'}">${pct>=80?'มีสิทธิ์สอบ':'มส / ไม่ครบ'}</span></td><td class="text-center"><button class="btn btn-sm btn-outline-primary" onclick="openStudentAttendanceDetailModal('${escapeHtml(c)}')"><i class="bi bi-clock-history"></i></button></td></tr>`; }).join('');
     }
     function openStudentAttendanceDetailModal(code) { const c = normalizeCode(code), entry = currentAttendanceSummaryMap[c]; if (!entry) return; activeAttendanceDetailContext = { studentCode: c, classGroup: document.getElementById('att-class')?.value || '', subjectName: document.getElementById('att-subject')?.value || '', term: getCurrentTerm() }; document.getElementById('attDetailStdName').textContent = `${entry.student.name} (${c})`; document.getElementById('attDetailSubject').textContent = `วิชา: ${activeAttendanceDetailContext.subjectName}`; renderStudentAttendanceDetailRows(entry.records); new bootstrap.Modal(document.getElementById('mdlStudentAttendanceDetail')).show(); }
-    function renderStudentAttendanceDetailRows(records) { const tb = document.getElementById('tbl-student-att-detail-body'); if (!tb) return; if (!records || !records.length) { tb.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3 no-sticky-first">ไม่พบประวัติ</td></tr>'; return; } tb.innerHTML = records.map(r => `<tr><td>${escapeHtml(formatDateDisplay(r.date))}</td><td class="text-center"><span class="badge ${r.status==='มา'?'bg-success':r.status==='สาย'?'bg-warning text-dark':r.status==='ลา'?'bg-info text-dark':'bg-danger'}">${escapeHtml(r.status)}</span></td><td class="text-center"><button class="btn btn-sm btn-outline-danger" onclick="deleteSingleAttendanceRecord('${escapeHtml(r.attendanceId || '')}','${escapeHtml(r.date)}','${escapeHtml(r.studentCode)}')"><i class="bi bi-trash"></i></button></td></tr>`).join(''); }
-    async function deleteSingleAttendanceRecord(attId, dateStr, studentCode) { if (!activeAttendanceDetailContext || !confirm('ยืนยันการลบประวัติการเข้าเรียนวันนี้?')) return; const { classGroup, subjectName, term } = activeAttendanceDetailContext; showLoading('กำลังลบประวัติ...'); try { await runServer('deleteSingleAttendanceById', [attId, classGroup, subjectName, dateStr, studentCode, '', term]); await loadAttendanceList(); const updated = currentAttendanceSummaryMap[normalizeCode(studentCode)]; renderStudentAttendanceDetailRows(updated ? updated.records : []); showToast('ลบประวัติแล้ว', 'success'); } catch (e) { alert('ลบไม่สำเร็จ: ' + (e?.message || e)); } finally { hideLoading(); } }
+    function renderStudentAttendanceDetailRows(records) {
+      const tb = document.getElementById('tbl-student-att-detail-body');
+      if (!tb) return;
+      if (!records || !records.length) {
+        tb.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3 no-sticky-first">ไม่พบประวัติ</td></tr>';
+        return;
+      }
+      const statuses = ['มา', 'สาย', 'ลา', 'ขาด'];
+      tb.innerHTML = records.map((r, idx) => {
+        const badgeClass = r.status === 'มา' ? 'bg-success' : r.status === 'สาย' ? 'bg-warning text-dark' : r.status === 'ลา' ? 'bg-info text-dark' : 'bg-danger';
+        const selectId = `att_edit_status_${idx}`;
+        return `
+          <tr>
+            <td>${escapeHtml(formatDateDisplay(r.date))}</td>
+            <td class="text-center"><span class="badge ${badgeClass}">${escapeHtml(r.status)}</span></td>
+            <td class="text-center">
+              <div class="d-inline-flex align-items-center gap-1">
+                <select id="${selectId}" class="form-select form-select-sm" style="width: auto;">
+                  ${statuses.map(st => `<option value="${st}" ${r.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+                </select>
+                <button type="button" class="btn btn-sm btn-outline-success" title="บันทึกสถานะ" onclick="updateSingleAttendanceRecord('${escapeHtml(r.attendanceId || '')}','${escapeHtml(r.date)}','${escapeHtml(r.studentCode)}','${selectId}')">
+                  <i class="bi bi-check-lg"></i>
+                </button>
+              </div>
+            </td>
+            <td class="text-center">
+              <button type="button" class="btn btn-sm btn-outline-danger" title="ลบรายการ" onclick="deleteSingleAttendanceRecord('${escapeHtml(r.attendanceId || '')}','${escapeHtml(r.date)}','${escapeHtml(r.studentCode)}')">
+                <i class="bi bi-trash"></i>
+              </button>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+    async function updateSingleAttendanceRecord(attId, dateStr, studentCode, selectId) {
+      if (!activeAttendanceDetailContext) return;
+      const newStatus = document.getElementById(selectId)?.value;
+      if (!newStatus) return;
+      const { classGroup, subjectName, term } = activeAttendanceDetailContext;
+      showLoading('กำลังอัปเดตสถานะการเข้าเรียน...');
+      try {
+        await runServer('updateSingleAttendanceRecord', [attId, classGroup, subjectName, dateStr, studentCode, newStatus, term]);
+        await loadAttendanceList();
+        const updated = currentAttendanceSummaryMap[normalizeCode(studentCode)];
+        renderStudentAttendanceDetailRows(updated ? updated.records : []);
+        showToast(`อัปเดตเป็น "${newStatus}" แล้ว`, 'success');
+      } catch (e) {
+        alert('อัปเดตไม่สำเร็จ: ' + (e?.message || e));
+      } finally {
+        hideLoading();
+      }
+    }
+    async function deleteSingleAttendanceRecord(attId, dateStr, studentCode) {
+      if (!activeAttendanceDetailContext || !confirm('ยืนยันการลบประวัติการเข้าเรียนวันนี้?')) return;
+      const { classGroup, subjectName, term } = activeAttendanceDetailContext;
+      showLoading('กำลังลบประวัติ...');
+      try {
+        await runServer('deleteSingleAttendanceById', [attId, classGroup, subjectName, dateStr, studentCode, '', term]);
+        await loadAttendanceList();
+        const updated = currentAttendanceSummaryMap[normalizeCode(studentCode)];
+        renderStudentAttendanceDetailRows(updated ? updated.records : []);
+        showToast('ลบประวัติแล้ว', 'success');
+      } catch (e) {
+        alert('ลบไม่สำเร็จ: ' + (e?.message || e));
+      } finally {
+        hideLoading();
+      }
+    }
     function exportAttendanceSummaryToExcel() { const sbj = document.getElementById('att-subject')?.value || '', cls = document.getElementById('att-class')?.value || ''; const rows = Object.values(currentAttendanceSummaryMap); if (!rows.length) { alert('ไม่มีข้อมูลสรุปเวลาเรียน'); return; } let html = '<table border="1"><thead><tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>มา</th><th>สาย</th><th>ลา</th><th>ขาด</th><th>รวม</th><th>ร้อยละ</th><th>สิทธิ์สอบ</th></tr></thead><tbody>'; rows.forEach(({ student, records }) => { let p=0,l=0,v=0,a=0; records.forEach(r => { if (r.status==='มา') p++; else if (r.status==='สาย') l++; else if (r.status==='ลา') v++; else if (r.status==='ขาด') a++; }); const tot = p+l+v+a, pct = tot ? ((p+l+v)/tot)*100 : 100; html += `<tr><td>'${escapeHtml(normalizeCode(student.studentCode))}</td><td>${escapeHtml(student.name)}</td><td>${p}</td><td>${l}</td><td>${v}</td><td>${a}</td><td>${tot}</td><td>${pct.toFixed(1)}%</td><td>${pct>=80?'มีสิทธิ์สอบ':'มส'}</td></tr>`; }); downloadExcelHtml(html + '</tbody></table>', `สรุปเวลาเรียน_${sbj}_${cls || 'ทุกห้อง'}.xls`); }
 
     function renderReports() {
