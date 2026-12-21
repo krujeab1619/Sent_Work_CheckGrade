@@ -1629,7 +1629,12 @@
         const code = normalizeCode(student.studentCode);
         currentStudentAttendance = (res?.data || []).filter(r => normalizeCode(r.studentCode) === code && activeSubjects.includes(r.subject));
         const sel = document.getElementById('student-att-subject-filter');
-        if (sel) { const prev = sel.value; sel.innerHTML = '<option value="">-- แสดงวิชาที่ลงทะเบียน (active) ทั้งหมด --</option>'; activeSubjects.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); }); if (prev && activeSubjects.includes(prev)) sel.value = prev; }
+        if (sel) {
+          const prev = sel.value;
+          sel.innerHTML = '<option value="">-- แสดงวิชาที่ลงทะเบียน (active) ทั้งหมด --</option>';
+          activeSubjects.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
+          if (prev && activeSubjects.includes(prev)) sel.value = prev;
+        }
         filterStudentAttendanceBySubject();
       } catch (e) { console.error(e); }
     }
