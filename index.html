@@ -1311,26 +1311,79 @@
     async function confirmDeleteSubject(id) { if (!confirm('ยืนยันการลบรายวิชานี้ใช่หรือไม่?')) return; showLoading('กำลังลบรายวิชา...'); try { globalSubjects = await runServer('deleteSubject', [id]); saveDataCache(); populateSubjectFilterDropdowns(); renderSubjects(); loadGradeSubjectsAndTable(); showToast('ลบรายวิชาแล้ว', 'success'); } catch (e) { alert('ลบไม่สำเร็จ: ' + (e?.message || e)); } finally { hideLoading(); } }
 
     function renderStudents() {
-      const tb = document.getElementById('tbl-students'); if (!tb) return; const term = getCurrentTerm(); const cls = document.getElementById('flt-std-class')?.value || ''; const q = (document.getElementById('flt-std-search')?.value || '').trim().toLowerCase();
-      const rows = globalStudents.filter(s => isStudentInTerm(s, term) && (!cls || s.classGroup === cls) && (!q || normalizeCode(s.studentCode).toLowerCase().includes(q) || s.name.toLowerCase().includes(q)));
-      if (!rows.length) { tb.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-4 no-sticky-first">ไม่พบข้อมูลนักเรียนในภาคเรียน ${escapeHtml(term)}</td></tr>`; return; }
-      tb.innerHTML = rows.map(s => `<tr><td class="fw-bold">${escapeHtml(normalizeCode(s.studentCode))}</td><td class="student-name-cell">${escapeHtml(s.name)}</td><td>${escapeHtml(s.gender || '-')}</td><td><span class="badge bg-light text-dark border">${escapeHtml(s.classGroup)}</span></td><td>${s.studentGroup ? `<span class="badge bg-secondary-subtle text-dark me-1">${escapeHtml(s.studentGroup)}</span>` : ''}<span class="badge bg-info text-dark">${escapeHtml(normalizeTerm(s.term || term))}</span></td><td class="text-center"><button class="btn btn-sm btn-outline-primary me-1" onclick="editStudentById('${escapeHtml(s.id)}')"><i class="bi bi-pencil-square"></i></button><button class="btn btn-sm btn-outline-danger" onclick="confirmDeleteStudent('${escapeHtml(s.id)}')"><i class="bi bi-trash"></i></button></td></tr>`).join('');
+      const tb = document.getElementById('tbl-students');
+      if (!tb) return;
+
+      const term = getCurrentTerm();
+      const cls = document.getElementById('flt-std-class')?.value || '';
+      const q = (document.getElementById('flt-std-search')?.value || '').trim().toLowerCase();
+
+      const rows = globalStudents.filter(s =>
+        isStudentInTerm(s, term) &&
+        (!cls || s.classGroup === cls) &&
+        (!q || normalizeCode(s.studentCode).toLowerCase().includes(q) || s.name.toLowerCase().includes(q))
+      );
+
+      if (!rows.length) {
+        tb.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-4 no-sticky-first">ไม่พบข้อมูลนักเรียนในภาคเรียน ${escapeHtml(term)}</td></tr>`;
+        return;
+      }
+
+      const compareByCode = (a, b) => {
+        const ca = normalizeCode(a.studentCode);
+        const cb = normalizeCode(b.studentCode);
+        const na = Number(ca.replace(/\D+/g, ''));
+        const nb = Number(cb.replace(/\D+/g, ''));
+        if (ca && cb && !Number.isNaN(na) && !Number.isNaN(nb) && na !== nb) return na - nb;
+        const cmp = ca.localeCompare(cb, 'th', { numeric: true });
+        return cmp !== 0 ? cmp : String(a.name || '').localeCompare(String(b.name || ''), 'th');
+      };
+
+      const detectGender = (s) => {
+        const g = String(s.gender || '').trim();
+        if (g === 'ชาย' || g.startsWith('นาย') || g.startsWith('ด.ช.')) return 'ชาย';
+        if (g === 'หญิง' || g.startsWith('นาง') || g.startsWith('ด.ญ.')) return 'หญิง';
+        const nm = String(s.name || '').trim();
+        if (nm.startsWith('นาย') || nm.startsWith('ด.ช.')) return 'ชาย';
+        if (nm.startsWith('นาง') || nm.startsWith('ด.ญ.')) return 'หญิง';
+        return 'อื่นๆ';
+      };
+
+      const groups = [
+        { key: 'ชาย', label: 'นักเรียนชาย', badgeClass: 'bg-primary' },
+        { key: 'หญิง', label: 'นักเรียนหญิง', badgeClass: 'bg-danger' },
+        { key: 'อื่นๆ', label: 'ไม่ระบุเพศ', badgeClass: 'bg-secondary' }
+      ];
+
+      const renderStudentRow = (s) => `
+        <tr>
+          <td class="fw-bold">${escapeHtml(normalizeCode(s.studentCode))}</td>
+          <td class="student-name-cell">${escapeHtml(s.name)}</td>
+          <td>${escapeHtml(s.gender || detectGender(s))}</td>
+          <td><span class="badge bg-light text-dark border">${escapeHtml(s.classGroup)}</span></td>
+          <td>${s.studentGroup ? `<span class="badge bg-secondary-subtle text-dark me-1">${escapeHtml(s.studentGroup)}</span>` : ''}<span class="badge bg-info text-dark">${escapeHtml(normalizeTerm(s.term || term))}</span></td>
+          <td class="text-center">
+            <button class="btn btn-sm btn-outline-primary me-1" onclick="editStudentById('${escapeHtml(s.id)}')"><i class="bi bi-pencil-square"></i></button>
+            <button class="btn btn-sm btn-outline-danger" onclick="confirmDeleteStudent('${escapeHtml(s.id)}')"><i class="bi bi-trash"></i></button>
+          </td>
+        </tr>`;
+
+      let html = '';
+      groups.forEach(grp => {
+        const list = rows.filter(s => detectGender(s) === grp.key).sort(compareByCode);
+        if (!list.length) return;
+        html += `
+          <tr class="table-secondary">
+            <td colspan="6" class="fw-bold py-2 no-sticky-first">
+              <span class="badge ${grp.badgeClass} me-2">${escapeHtml(grp.label)}</span>
+              <span>${list.length} คน</span>
+            </td>
+          </tr>
+          ${list.map(renderStudentRow).join('')}`;
+      });
+
+      tb.innerHTML = html;
     }
-    function openStudentModal(s = null) { document.getElementById('std-id').value = s ? s.id : ''; document.getElementById('std-code').value = s ? normalizeCode(s.studentCode) : ''; document.getElementById('std-fullname').value = s ? s.name : ''; document.getElementById('std-gender').value = s ? (s.gender || 'ชาย') : 'ชาย'; document.getElementById('std-class').value = s ? s.classGroup : (document.getElementById('flt-std-class')?.value || ''); document.getElementById('std-group').value = s ? (s.studentGroup || '') : ''; document.getElementById('batch-std-class').value = document.getElementById('flt-std-class')?.value || ''; document.getElementById('batch-std-text').value = ''; new bootstrap.Modal(document.getElementById('mdlStudent')).show(); }
-    function editStudentById(id) { const f = globalStudents.find(s => String(s.id) === String(id)); if (f) openStudentModal(f); }
-    function parseBatchStudentText(raw) { let g = ''; const res = []; String(raw || '').split(/\r?\n/).forEach(l => { const t = l.trim(); if (!t) return; if (/^\[ชาย\]$/i.test(t)) { g = 'ชาย'; return; } if (/^\[หญิง\]$/i.test(t)) { g = 'หญิง'; return; } const m = t.match(/^([0-9A-Za-z_-]+)\s+(.+)$/); if (m) res.push({ studentCode: normalizeCode(m[1]), name: m[2].trim(), gender: g || (m[2].trim().startsWith('นาย') || m[2].trim().startsWith('ด.ช.') ? 'ชาย' : 'หญิง') }); }); return res; }
-    async function submitStudentForm() {
-      const isBatch = document.getElementById('pane-import-text').classList.contains('active'); const term = getCurrentTerm();
-      bootstrap.Modal.getInstance(document.getElementById('mdlStudent'))?.hide();
-      showLoading('กำลังบันทึกข้อมูลนักเรียน...');
-      try {
-        if (isBatch) { const cls = document.getElementById('batch-std-class').value.trim(); const list = parseBatchStudentText(document.getElementById('batch-std-text').value); if (!cls || !list.length) { alert('กรุณาระบุห้องและรายชื่อนักเรียน'); return; } const r = await runServer('addBatchStudents', [list, cls, term]); alert(r.message || 'นำเข้าสำเร็จ'); globalStudents = await runServer('getStudentsData', []); }
-        else { const id = document.getElementById('std-id').value.trim(), studentCode = normalizeCode(document.getElementById('std-code').value), name = document.getElementById('std-fullname').value.trim(), gender = document.getElementById('std-gender').value, classGroup = document.getElementById('std-class').value.trim(), studentGroup = document.getElementById('std-group').value.trim(); if (!studentCode || !name || !classGroup) { alert('กรุณากรอกข้อมูลให้ครบ'); return; } globalStudents = await runServer('saveStudent', [{ id, studentCode, name, gender, classGroup, studentGroup, term }]); }
-        saveDataCache(); populateClassFilterDropdowns(); renderStudents(); showToast('บันทึกข้อมูลนักเรียนแล้ว', 'success');
-      } catch (e) { alert('บันทึกไม่สำเร็จ: ' + (e?.message || e)); }
-      finally { hideLoading(); }
-    }
-    async function confirmDeleteStudent(id) { if (!confirm('ยืนยันการลบนักเรียนคนนี้ใช่หรือไม่?')) return; showLoading('กำลังลบข้อมูลนักเรียน...'); try { globalStudents = await runServer('deleteStudent', [id]); saveDataCache(); renderStudents(); showToast('ลบข้อมูลนักเรียนแล้ว', 'success'); } catch (e) { alert('ลบไม่สำเร็จ: ' + (e?.message || e)); } finally { hideLoading(); } }
 
     function renderEnrollmentsTable() {
       const c = document.getElementById('container-enrollments'); if (!c) return; const term = getCurrentTerm(); const cls = document.getElementById('flt-enr-class')?.value || ''; const sbj = document.getElementById('flt-enr-subject')?.value || ''; const q = (document.getElementById('search-enr-text')?.value || '').trim().toLowerCase();
