@@ -1286,7 +1286,7 @@
       const activeNames = getActiveSubjectNamesForTerm_(term);
       ['flt-enr-subject','flt-asn-subject','flt-rpt-subject','att-subject'].forEach(id => { const sel = document.getElementById(id); if (!sel) return; const prev = sel.value; let first = '<option value="">-- ทุกวิชา --</option>'; if (id === 'flt-rpt-subject') first = '<option value="">-- เลือกวิชาเพื่อตัดเกรด --</option>'; if (id === 'att-subject') first = '<option value="">-- เลือกรายวิชา --</option>'; sel.innerHTML = first; names.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); }); if (prev && names.includes(prev)) sel.value = prev; });
       const gs = document.getElementById('flt-grade-subject');
-      if (gs) { const prev = gs.value; gs.innerHTML = '<option value="">-- เลือกวิชาเพื่อตรวจงาน --</option>'; activeNames.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); }); if (prev && activeNames.includes(prev)) gs.value = prev; else gs.value = ''; }
+      if (gs) { const prev = gs.value; gs.innerHTML = '<option value="">-- เลือกวิชาเพื่อตรวจงาน --</option>'; activeNames.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; gs.appendChild(o); }); gs.value = (prev && activeNames.includes(prev)) ? prev : ''; }
       const mf = document.getElementById('flt-mat-subject'); if (mf) { const prev = mf.value; mf.innerHTML = `<option value="ALL">-- แสดงทุกรายวิชา (ภาค ${escapeHtml(term)}) --</option>`; names.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; mf.appendChild(o); }); if (prev && (prev === 'ALL' || names.includes(prev))) mf.value = prev; }
       ['mat-subject','asn-subject','add-enr-subject','edit-enr-subject'].forEach(id => { const sel = document.getElementById(id); if (!sel) return; const prev = sel.value; sel.innerHTML = ''; names.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); }); if (prev && names.includes(prev)) sel.value = prev; });
     }
@@ -1388,7 +1388,7 @@
       const prev = sel.value, names = getActiveSubjectNamesForTerm_(term);
       sel.innerHTML = '<option value="">-- เลือกวิชาเพื่อตรวจงาน --</option>';
       names.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
-      if (prev && names.includes(prev)) sel.value = prev; else sel.value = '';
+      sel.value = (prev && names.includes(prev)) ? prev : '';
       renderGradingTable();
     }
     function renderGradingTable() {
