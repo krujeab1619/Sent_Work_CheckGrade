@@ -890,6 +890,34 @@
     function isStudentInTerm(s, term) { const target = normalizeTerm(term || getCurrentTerm()); const st = String(s.term || '').trim(); return !st || normalizeTerm(st) === target; }
     function escapeHtml(str) { return String(str === null || str === undefined ? '' : str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
     function normalizeCode(val) { return String(val === null || val === undefined ? '' : val).replace(/'/g, '').trim(); }
+
+    function getGenderSortRank_(student) {
+      const g = String(student?.gender || '').trim();
+      if (g === 'ชาย' || g === 'M' || g === 'male') return 0;
+      if (g === 'หญิง' || g === 'F' || g === 'female') return 1;
+      const name = String(student?.name || '').trim();
+      if (/^(นาย|ด\.ช\.)/.test(name)) return 0;
+      if (/^(นางสาว|นาง|ด\.ญ\.)/.test(name)) return 1;
+      return 2;
+    }
+
+    function compareStudentsGenderThenCode_(a, b) {
+      const ga = getGenderSortRank_(a);
+      const gb = getGenderSortRank_(b);
+      if (ga !== gb) return ga - gb;
+
+      const codeA = normalizeCode(a?.studentCode);
+      const codeB = normalizeCode(b?.studentCode);
+      const numA = Number(codeA.replace(/\D+/g, ''));
+      const numB = Number(codeB.replace(/\D+/g, ''));
+      const hasNumA = codeA !== '' && !Number.isNaN(numA) && /\d/.test(codeA);
+      const hasNumB = codeB !== '' && !Number.isNaN(numB) && /\d/.test(codeB);
+
+      if (hasNumA && hasNumB && numA !== numB) return numA - numB;
+      if (codeA !== codeB) return codeA.localeCompare(codeB, 'th', { numeric: true });
+      return String(a?.name || '').localeCompare(String(b?.name || ''), 'th');
+    }
+
     function formatDateDisplay(dateStr) { if (!dateStr) return '-'; const p = String(dateStr).trim().split('-'); if (p.length === 3 && p[0].length === 4) { const m = parseInt(p[1], 10); const months = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.']; if (m >= 1 && m <= 12) { const yBE = parseInt(p[0], 10) < 2400 ? parseInt(p[0], 10) + 543 : parseInt(p[0], 10); return `${parseInt(p[2], 10)} ${months[m - 1]} ${String(yBE).slice(-2)}`; } } return String(dateStr).trim(); }
     function getGradeFromPercent(pct) { if (pct >= 80) return '4'; if (pct >= 75) return '3.5'; if (pct >= 70) return '3'; if (pct >= 65) return '2.5'; if (pct >= 60) return '2'; if (pct >= 55) return '1.5'; if (pct >= 50) return '1'; return '0'; }
 
@@ -1273,7 +1301,7 @@
       ['mat-subject','asn-subject','add-enr-subject','edit-enr-subject'].forEach(id => { const sel = document.getElementById(id); if (!sel) return; const prev = sel.value; sel.innerHTML = ''; names.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); }); if (prev && names.includes(prev)) sel.value = prev; });
     }
 
-    function ensureSubjectsExistForModal(modalId) {
+    function ensureSubjectsExistForModal() {
       const term = getCurrentTerm();
       if (!getSubjectsForTerm(term).length) {
         showToast(`ยังไม่มีรายวิชาในภาคเรียน ${term} กรุณาเพิ่มรายวิชาก่อน`, 'warning');
@@ -1303,7 +1331,9 @@
 
     function renderStudents() {
       const tb = document.getElementById('tbl-students'); if (!tb) return; const term = getCurrentTerm(); const cls = document.getElementById('flt-std-class')?.value || ''; const q = (document.getElementById('flt-std-search')?.value || '').trim().toLowerCase();
-      const rows = globalStudents.filter(s => isStudentInTerm(s, term) && (!cls || s.classGroup === cls) && (!q || normalizeCode(s.studentCode).toLowerCase().includes(q) || s.name.toLowerCase().includes(q)));
+      const rows = globalStudents
+        .filter(s => isStudentInTerm(s, term) && (!cls || s.classGroup === cls) && (!q || normalizeCode(s.studentCode).toLowerCase().includes(q) || s.name.toLowerCase().includes(q)))
+        .sort(compareStudentsGenderThenCode_);
       if (!rows.length) { tb.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-4 no-sticky-first">ไม่พบข้อมูลนักเรียนในภาคเรียน ${escapeHtml(term)}</td></tr>`; return; }
       tb.innerHTML = rows.map(s => `<tr><td class="fw-bold">${escapeHtml(normalizeCode(s.studentCode))}</td><td class="student-name-cell">${escapeHtml(s.name)}</td><td>${escapeHtml(s.gender || '-')}</td><td><span class="badge bg-light text-dark border">${escapeHtml(s.classGroup)}</span></td><td>${s.studentGroup ? `<span class="badge bg-secondary-subtle text-dark me-1">${escapeHtml(s.studentGroup)}</span>` : ''}<span class="badge bg-info text-dark">${escapeHtml(normalizeTerm(s.term || term))}</span></td><td class="text-center"><button class="btn btn-sm btn-outline-primary me-1" onclick="editStudentById('${escapeHtml(s.id)}')"><i class="bi bi-pencil-square"></i></button><button class="btn btn-sm btn-outline-danger" onclick="confirmDeleteStudent('${escapeHtml(s.id)}')"><i class="bi bi-trash"></i></button></td></tr>`).join('');
     }
@@ -1330,7 +1360,7 @@
       c.innerHTML = `<div class="table-responsive table-freeze-wrap-md"><table class="table table-hover align-middle table-sticky-freeze freeze-two-cols" style="--col1-w: 95px;"><thead><tr><th>ระดับชั้น</th><th>ชื่อ-นามสกุล</th><th>รายวิชา</th><th>กลุ่มเรียน</th><th class="text-center">ภาคเรียน</th><th>วันที่ลงทะเบียน</th><th class="text-center">จัดการ</th></tr></thead><tbody>${rows.map(e => `<tr><td>${escapeHtml(e.classGroup)}</td><td class="student-name-cell fw-bold">${escapeHtml(e.studentName)}</td><td>${escapeHtml(e.subjectName)}</td><td><span class="badge bg-primary-subtle text-primary border">${escapeHtml(e.studentGroup || '-')}</span></td><td class="text-center"><span class="badge bg-info text-dark">${escapeHtml(normalizeTerm(e.term))}</span></td><td class="small text-muted">${escapeHtml(formatDateDisplay(e.enrolledAt))}</td><td class="text-center"><button class="btn btn-sm btn-outline-primary me-1" onclick="openEditEnrollmentModal('${escapeHtml(e.id)}')"><i class="bi bi-pencil-square"></i></button><button class="btn btn-sm btn-outline-danger" onclick="confirmDeleteEnrollment('${escapeHtml(e.id)}')"><i class="bi bi-trash"></i></button></td></tr>`).join('')}</tbody></table></div>`;
     }
     function openAddEnrollmentModal() { populateClassFilterDropdowns(); populateSubjectFilterDropdowns(); if (!ensureSubjectsExistForModal()) return; document.getElementById('add-enr-group').value = ''; filterStudentsByClassForAdd(); new bootstrap.Modal(document.getElementById('addEnrollmentModal')).show(); }
-    function filterStudentsByClassForAdd() { const cls = document.getElementById('add-enr-class').value, term = getCurrentTerm(), el = document.getElementById('add-enr-students-list'); const list = globalStudents.filter(s => s.classGroup === cls && isStudentInTerm(s, term)); el.innerHTML = list.length ? list.map((s, i) => `<div class="form-check py-1 border-bottom"><input class="form-check-input enr-std-checkbox" type="checkbox" value="${escapeHtml(s.name)}" id="enr_chk_${i}" checked><label class="form-check-label w-100 cursor-pointer" for="enr_chk_${i}"><span class="badge bg-secondary me-2">${escapeHtml(normalizeCode(s.studentCode))}</span><strong>${escapeHtml(s.name)}</strong></label></div>`).join('') : '<p class="text-muted text-center mb-0">ไม่พบรายชื่อนักเรียน</p>'; }
+    function filterStudentsByClassForAdd() { const cls = document.getElementById('add-enr-class').value, term = getCurrentTerm(), el = document.getElementById('add-enr-students-list'); const list = globalStudents.filter(s => s.classGroup === cls && isStudentInTerm(s, term)).sort(compareStudentsGenderThenCode_); el.innerHTML = list.length ? list.map((s, i) => `<div class="form-check py-1 border-bottom"><input class="form-check-input enr-std-checkbox" type="checkbox" value="${escapeHtml(s.name)}" id="enr_chk_${i}" checked><label class="form-check-label w-100 cursor-pointer" for="enr_chk_${i}"><span class="badge bg-secondary me-2">${escapeHtml(normalizeCode(s.studentCode))}</span><strong>${escapeHtml(s.name)}</strong></label></div>`).join('') : '<p class="text-muted text-center mb-0">ไม่พบรายชื่อนักเรียน</p>'; }
     function toggleSelectAllStudents(checked) { document.querySelectorAll('.enr-std-checkbox').forEach(cb => cb.checked = checked); }
     async function saveAddEnrollmentBatch() { const cls = document.getElementById('add-enr-class').value, sbj = document.getElementById('add-enr-subject').value, grp = document.getElementById('add-enr-group').value.trim(), term = getCurrentTerm(), names = Array.from(document.querySelectorAll('.enr-std-checkbox:checked')).map(cb => cb.value); if (!cls || !sbj || !names.length) { alert('กรุณาเลือกข้อมูลให้ครบ'); return; } bootstrap.Modal.getInstance(document.getElementById('addEnrollmentModal'))?.hide(); showLoading('กำลังบันทึกการลงทะเบียน...'); try { const r = await runServer('addBatchEnrollments', [names, cls, sbj, grp, term]); alert(r.message || 'บันทึกสำเร็จ'); globalEnrollments = await runServer('getEnrollmentsData', []); saveDataCache(); renderEnrollmentsTable(); showToast('ลงทะเบียนเรียบร้อยแล้ว', 'success'); } catch (e) { alert('บันทึกไม่สำเร็จ: ' + (e?.message || e)); } finally { hideLoading(); } }
     function openEditEnrollmentModal(id) { const f = globalEnrollments.find(e => String(e.id) === String(id)); if (!f) return; populateSubjectFilterDropdowns(); document.getElementById('edit-enr-id').value = f.id; document.getElementById('edit-enr-student').value = f.studentName; document.getElementById('edit-enr-class').value = f.classGroup; document.getElementById('edit-enr-subject').value = f.subjectName; document.getElementById('edit-enr-group').value = f.studentGroup || ''; new bootstrap.Modal(document.getElementById('editEnrollmentModal')).show(); }
@@ -1368,9 +1398,9 @@
         const std = globalStudents.find(s => isStudentInTerm(s, targetTerm) && s.name === name && (!cg || s.classGroup === cg)) || globalStudents.find(s => isStudentInTerm(s, targetTerm) && s.name === name);
         const code = std ? normalizeCode(std.studentCode) : normalizeCode(e.studentCode);
         const key = code || `${cg}__${name}`;
-        if (!map.has(key)) map.set(key, { id: std ? std.id : e.id, studentCode: code, name: name || std?.name || '', classGroup: cg || std?.classGroup || cls, studentGroup: String(e.studentGroup || std?.studentGroup || '').trim(), term: targetTerm });
+        if (!map.has(key)) map.set(key, { id: std ? std.id : e.id, studentCode: code, name: name || std?.name || '', gender: std?.gender || '', classGroup: cg || std?.classGroup || cls, studentGroup: String(e.studentGroup || std?.studentGroup || '').trim(), term: targetTerm });
       });
-      return Array.from(map.values());
+      return Array.from(map.values()).sort(compareStudentsGenderThenCode_);
     }
 
     async function loadAndRenderGradingTable() { showLoading('กำลังรีเฟรชข้อมูลตรวจงาน...'); try { applyLoadedDataset(await runServer('getStudentInitialData', []), false); loadGradeSubjectsAndTable(); showToast('อัปเดตข้อมูลล่าสุดแล้ว', 'success'); } catch (e) { alert('รีเฟรชไม่สำเร็จ: ' + (e?.message || e)); } finally { hideLoading(); } }
